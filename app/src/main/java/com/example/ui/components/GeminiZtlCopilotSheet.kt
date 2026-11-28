@@ -68,7 +68,8 @@ fun GeminiZtlCopilotSheet(
     ztlGates: List<ZtlGate>,
     onSelectStreet: (String) -> Unit,
     onSelectModel: (CopilotModelChoice) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    cityName: String = "Zona Corrente"
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
@@ -105,7 +106,7 @@ fun GeminiZtlCopilotSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Intelligenza Gemini per la guida e sosta a Roma",
+                        text = "Intelligenza Gemini per guida, parcheggi e ZTL ($cityName)",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -183,12 +184,11 @@ fun GeminiZtlCopilotSheet(
             )
             Spacer(modifier = Modifier.height(6.dp))
 
-            val romanStreets = listOf(
-                "Via Cavour",
-                "Via Giovanni Giolitti",
-                "Piazza Vittorio Emanuele II",
-                "Via Merulana",
-                "Via Principe Amedeo"
+            val suggestedStreets = listOf(
+                "Centro $cityName",
+                "Stazione / Hub $cityName",
+                "Zona Commerciale $cityName",
+                "Parcheggio Scambiatore"
             )
 
             Row(
@@ -197,7 +197,7 @@ fun GeminiZtlCopilotSheet(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                romanStreets.forEach { street ->
+                suggestedStreets.forEach { street ->
                     val isChosen = targetStreet.contains(street.take(8), ignoreCase = true)
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -211,7 +211,7 @@ fun GeminiZtlCopilotSheet(
                             fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal,
                             color = if (isChosen) TerracottaPrimary else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
                                 .clickable { onSelectStreet(street) }
                         )
                     }
@@ -329,7 +329,7 @@ fun GeminiZtlCopilotSheet(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "LAVAGGIO STRADE / RIMOZIONE AMA",
+                                    text = "LAVAGGIO STRADE / RIMOZIONE",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = ZtlCaution
@@ -407,12 +407,27 @@ fun GeminiZtlCopilotSheet(
 
             // Varco Directory
             Text(
-                text = "Presidio Varchi Elettronici Roma Centro:",
+                text = "Varchi Elettronici Rilevati ($cityName):",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
+
+            if (ztlGates.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Nessun varco ZTL elettronico segnalato nel raggio attuale di $cityName.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
 
             ztlGates.forEach { gate ->
                 Surface(

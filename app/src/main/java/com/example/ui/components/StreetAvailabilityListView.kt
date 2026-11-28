@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +43,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,14 +56,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AvailabilityLevel
+import com.example.data.model.CrowdSourcedVacancyReport
 import com.example.data.model.MicroArea
+import com.example.data.model.ParkingOccupancyStatus
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.example.ui.theme.AvailAmber
 import com.example.ui.theme.AvailGreen
+import com.example.ui.theme.AvailGreenLightSafe
 import com.example.ui.theme.AvailRed
 import com.example.ui.theme.BlueLineZone
+import com.example.ui.theme.BlueLineZoneLightSafe
+import com.example.ui.theme.BrandNeonCyan
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalNightModeActive
 import com.example.ui.theme.RomanGold
+import com.example.ui.theme.RomanGoldLightSafe
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TerracottaPrimary
 import com.example.ui.theme.ZtlCaution
+import com.example.util.ParkingCostEffectivenessComparison
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.ui.draw.clip
 
 @Composable
 fun StreetAvailabilityListView(
@@ -72,6 +89,14 @@ fun StreetAvailabilityListView(
     onRegisterParkedStay: (MicroArea) -> Unit,
     onStartNavigation: ((MicroArea) -> Unit)? = null,
     onOpenMlTrends: ((MicroArea) -> Unit)? = null,
+    cityName: String = "Zona Locale",
+    isSmartValueSortEnabled: Boolean = false,
+    onToggleSmartValueSort: () -> Unit = {},
+    onFindBestSpot: (() -> Unit)? = null,
+    onShareArea: ((MicroArea) -> Unit)? = null,
+    crowdSourcedReports: Map<String, CrowdSourcedVacancyReport> = emptyMap(),
+    onReportLotFull: ((MicroArea) -> Unit)? = null,
+    locationCostComparisons: List<ParkingCostEffectivenessComparison> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -82,36 +107,90 @@ fun StreetAvailabilityListView(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            val isNightHeader = LocalNightModeActive.current
+            val headerGold = if (isNightHeader) RomanGold else RomanGoldLightSafe
+            ElevatedCard(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
-                        contentDescription = null,
-                        tint = TerracottaPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Distanze calcolate dall'atrio di Stazione Termini",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.DirectionsWalk,
+                            contentDescription = null,
+                            tint = TerracottaPrimary,
+                            modifier = Modifier.size(24.dp)
                         )
-                        Text(
-                            text = "Micro-aree anonime (30-75m) per rispetto della privacy cittadina",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Distanze dalla tua posizione GPS • $cityName",
+                                fontFamily = SpaceGroteskFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Micro-aree dinamiche (30-75m) con verifica ZTL e tariffe locali",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (onFindBestSpot != null) {
+                            Button(
+                                onClick = onFindBestSpot,
+                                colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("list_find_best_spot_btn")
+                            ) {
+                                Text(
+                                    text = "🏆 Miglior Posto Ora",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = onToggleSmartValueSort,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSmartValueSortEnabled) headerGold else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (isSmartValueSortEnabled) headerGold.copy(alpha = 0.14f) else Color.Transparent
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("list_smart_value_sort_btn")
+                        ) {
+                            Text(
+                                text = if (isSmartValueSortEnabled) "★ Smart Attivo" else "Ordina Smart",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSmartValueSortEnabled) headerGold else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }
@@ -126,7 +205,16 @@ fun StreetAvailabilityListView(
                 onReportDeparture = { onReportDeparture(area) },
                 onRegisterParkedStay = { onRegisterParkedStay(area) },
                 onStartNavigation = if (onStartNavigation != null) { { onStartNavigation(area) } } else null,
-                onOpenMlTrends = if (onOpenMlTrends != null) { { onOpenMlTrends(area) } } else null
+                onOpenMlTrends = if (onOpenMlTrends != null) { { onOpenMlTrends(area) } } else null,
+                onShareArea = {
+                    if (onShareArea != null) {
+                        onShareArea(area)
+                    }
+                },
+                hasCustomShareHandler = onShareArea != null,
+                crowdReport = crowdSourcedReports[area.id],
+                onReportLotFull = if (onReportLotFull != null) { { onReportLotFull(area) } } else null,
+                costComparison = locationCostComparisons.find { it.area.id == area.id }
             )
         }
     }
@@ -141,19 +229,28 @@ private fun MicroAreaCard(
     onReportDeparture: () -> Unit,
     onRegisterParkedStay: () -> Unit,
     onStartNavigation: (() -> Unit)? = null,
-    onOpenMlTrends: (() -> Unit)? = null
+    onOpenMlTrends: (() -> Unit)? = null,
+    onShareArea: () -> Unit = {},
+    hasCustomShareHandler: Boolean = false,
+    crowdReport: CrowdSourcedVacancyReport? = null,
+    onReportLotFull: (() -> Unit)? = null,
+    costComparison: ParkingCostEffectivenessComparison? = null
 ) {
+    val isNight = LocalNightModeActive.current
+    val cyanAccent = if (isNight) BrandNeonCyan else BlueLineZoneLightSafe
+    val blueZoneColor = if (isNight) Color(0xFF38BDF8) else BlueLineZoneLightSafe
+    val goldAccent = if (isNight) RomanGold else RomanGoldLightSafe
+    val greenAccent = if (isNight) AvailGreen else AvailGreenLightSafe
     val levelColor = when (area.availabilityLevel) {
-        AvailabilityLevel.HIGH -> AvailGreen
-        AvailabilityLevel.MEDIUM -> AvailAmber
+        AvailabilityLevel.HIGH -> greenAccent
+        AvailabilityLevel.MEDIUM -> if (isNight) AvailAmber else RomanGoldLightSafe
         AvailabilityLevel.LOW -> AvailRed
     }
-
     val context = LocalContext.current
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ElevatedCard(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp),
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
@@ -169,6 +266,7 @@ private fun MicroAreaCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = area.name,
+                        fontFamily = SpaceGroteskFontFamily,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -182,27 +280,50 @@ private fun MicroAreaCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = {
-                            NavigationHelper.openInExternalMaps(
-                                context = context,
-                                latitude = area.latitude,
-                                longitude = area.longitude,
-                                destinationName = "${area.name} (${area.streetName})"
-                            )
+                            if (onStartNavigation != null) {
+                                onStartNavigation()
+                            } else {
+                                onClick()
+                            }
                         },
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .testTag("list_nav_btn_${area.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.NearMe,
-                            contentDescription = "Naviga con Maps o Waze",
-                            tint = Color(0xFF1E88E5)
+                            contentDescription = "Avvia Navigatore in-app",
+                            tint = cyanAccent
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            if (hasCustomShareHandler) {
+                                onShareArea()
+                            } else {
+                                com.example.util.ParkingSpotShareHelper.shareParkingSpot(
+                                    context = context,
+                                    area = area,
+                                    estimatedFreeSpots = com.example.util.ParkingSpotShareHelper.estimateFreeSpotsForShare(area),
+                                    cityName = ""
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("list_share_btn_${area.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Condividi disponibilità ${area.name}",
+                            tint = cyanAccent
                         )
                     }
 
                     IconButton(
                         onClick = onToggleFavorite,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -233,7 +354,8 @@ private fun MicroAreaCard(
                         )
                         Text(
                             text = "${area.baselineAvailability}%",
-                            fontSize = 12.sp,
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = levelColor
                         )
@@ -243,9 +365,34 @@ private fun MicroAreaCard(
                         progress = { area.baselineAvailability / 100f },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp),
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp)),
                         color = levelColor,
-                        trackColor = levelColor.copy(alpha = 0.2f),
+                        trackColor = levelColor.copy(alpha = 0.18f),
+                    )
+                }
+            }
+
+            if (crowdReport != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                val isCrowdFull = crowdReport.status == ParkingOccupancyStatus.FULL
+                val badgeCol = if (isCrowdFull) AvailRed else cyanAccent
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = badgeCol.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, badgeCol.copy(alpha = 0.6f)),
+                    modifier = Modifier.testTag("list_crowd_report_badge_${area.id}")
+                ) {
+                    Text(
+                        text = if (isCrowdFull) {
+                            "🚫 Segnalato PIENO dalla community (${crowdReport.reportCount}x)"
+                        } else {
+                            "📡 Community: ${crowdReport.status.shortLabelIt} (${crowdReport.reportCount}x)"
+                        },
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeCol,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -254,7 +401,9 @@ private fun MicroAreaCard(
 
             // Tags / Features
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Radius tag
@@ -273,28 +422,28 @@ private fun MicroAreaCard(
 
                 // Blue line tariff tag
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = BlueLineZone.copy(alpha = 0.15f)
+                    shape = RoundedCornerShape(8.dp),
+                    color = blueZoneColor.copy(alpha = 0.14f)
                 ) {
                     Text(
                         text = area.blueLineTariff,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = BlueLineZone,
+                        fontWeight = FontWeight.SemiBold,
+                        color = blueZoneColor,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
 
                 if (area.whiteLineSpots > 0) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = AvailGreen.copy(alpha = 0.15f)
+                        shape = RoundedCornerShape(8.dp),
+                        color = greenAccent.copy(alpha = 0.14f)
                     ) {
                         Text(
                             text = "${area.whiteLineSpots} bianche",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = AvailGreen,
+                            fontWeight = FontWeight.SemiBold,
+                            color = greenAccent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -302,15 +451,44 @@ private fun MicroAreaCard(
 
                 if (area.hasEvCharging) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = RomanGold.copy(alpha = 0.15f)
+                        shape = RoundedCornerShape(8.dp),
+                        color = goldAccent.copy(alpha = 0.15f)
                     ) {
                         Text(
                             text = "EV",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = RomanGold,
+                            color = goldAccent,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            if (costComparison != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = cyanAccent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, cyanAccent.copy(alpha = 0.5f)),
+                    modifier = Modifier.testTag("list_fuel_cost_badge_${area.id}")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalGasStation,
+                            contentDescription = "Costo carburante e sosta stimato",
+                            tint = cyanAccent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Carb. ${costComparison.formattedFuelCost} + 2h = ${costComparison.formattedTotalCost}",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = cyanAccent
                         )
                     }
                 }
@@ -370,68 +548,34 @@ private fun MicroAreaCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            val context = LocalContext.current
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Navigate button: launches Google Maps intent with coordinates
-                Button(
-                    onClick = {
-                        NavigationHelper.launchGoogleMaps(
-                            context = context,
-                            latitude = area.latitude,
-                            longitude = area.longitude,
-                            destinationName = "${area.name} (${area.streetName})"
-                        )
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E88E5)),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .height(38.dp)
-                        .testTag("navigate_btn_${area.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.NearMe,
-                        contentDescription = "Navigate with Google Maps",
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Navigate",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                if (onStartNavigation != null) {
-                    Button(
-                        onClick = onStartNavigation,
-                        colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .weight(1.2f)
-                            .height(38.dp)
-                            .testTag("nav_to_area_${area.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DirectionsCar,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Naviga (Anti-ZTL)",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+            Button(
+                onClick = {
+                    if (onStartNavigation != null) {
+                        onStartNavigation()
+                    } else {
+                        onClick()
                     }
-                }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("nav_to_area_${area.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.NearMe,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Avvia Navigatore (Anti-ZTL)",
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
             Spacer(modifier = Modifier.height(6.dp))
 
@@ -443,24 +587,25 @@ private fun MicroAreaCard(
                 if (onOpenMlTrends != null) {
                     OutlinedButton(
                         onClick = onOpenMlTrends,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, RomanGold.copy(alpha = 0.7f)),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = RomanGold.copy(alpha = 0.12f)),
-                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, goldAccent.copy(alpha = 0.7f)),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = goldAccent.copy(alpha = 0.12f)),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(34.dp)
+                            .height(48.dp)
                             .testTag("ml_trends_btn_${area.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Timeline,
                             contentDescription = "Previsione ML Gemini",
-                            tint = RomanGold,
+                            tint = goldAccent,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = "Trend ML",
-                            color = RomanGold,
+                            color = goldAccent,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -469,22 +614,24 @@ private fun MicroAreaCard(
 
                 OutlinedButton(
                     onClick = onRegisterParkedStay,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(34.dp)
+                        .height(48.dp)
                         .testTag("register_stay_btn_${area.id}")
                 ) {
                     Icon(
                         imageVector = Icons.Default.HourglassTop,
                         contentDescription = null,
-                        tint = RomanGold,
+                        tint = goldAccent,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = "Sosta",
-                        color = RomanGold,
+                        color = goldAccent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -494,9 +641,10 @@ private fun MicroAreaCard(
                     onClick = onReportDeparture,
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(34.dp)
+                        .height(48.dp)
                         .testTag("report_departure_btn_${area.id}")
                 ) {
                     Icon(
@@ -512,6 +660,33 @@ private fun MicroAreaCard(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
+                }
+
+                if (onReportLotFull != null) {
+                    Button(
+                        onClick = onReportLotFull,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AvailRed),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("btn_list_report_full_${area.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DoNotDisturbOn,
+                            contentDescription = "Segnala Parcheggio Pieno",
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "Pieno",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

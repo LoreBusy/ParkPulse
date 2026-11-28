@@ -85,7 +85,7 @@ class ExampleUnitTest {
     fun user_activity_history_records_actions_and_points() {
         val repo = ParkingRepository()
         val initialCount = repo.userActivities.value.size
-        assertTrue(initialCount >= 5)
+        assertEquals(0, initialCount)
 
         repo.submitDepartureSignal("via_giolitti_stazione", 10)
         val afterCount = repo.userActivities.value.size

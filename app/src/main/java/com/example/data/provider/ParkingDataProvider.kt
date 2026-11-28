@@ -21,49 +21,87 @@ interface ParkingDataProvider {
 class DynamicParkingDataProvider : ParkingDataProvider {
 
     override fun searchParkingAround(center: LatLng, radiusMeters: Double): List<MicroArea> {
-        // Generate structured, realistic parking zones around the queried location
-        val offsets = listOf(
-            Triple(0.0018, 0.0012, "Parcheggio in Struttura Multipiano"),
-            Triple(-0.0015, 0.0020, "Strisce Blu Tariffa Ordinaria"),
+        return searchParkingAround(
+            center = center,
+            radiusMeters = radiusMeters,
+            localityLabel = null,
+            currencySymbol = "€",
+            nearbyZtlZones = emptyList()
+        )
+    }
+
+    fun searchParkingAround(
+        center: LatLng,
+        radiusMeters: Double = 1500.0,
+        localityLabel: String? = null,
+        currencySymbol: String = "€",
+        nearbyZtlZones: List<com.example.data.model.ZtlZone> = emptyList()
+    ): List<MicroArea> {
+        val zoneContext = nearbyZtlZones.ifEmpty {
+            com.example.data.model.ZtlZone.getZtlZonesNear(center, maxDistanceKm = 25.0)
+        }
+        val areaLabel = localityLabel?.takeIf { it.isNotBlank() } ?: "Zona Locale"
+
+        val specs = listOf(
+            Triple(0.0018, 0.0012, "Parcheggio Multipiano Centrale"),
+            Triple(-0.0015, 0.0020, "Sosta Tariffata Centro"),
             Triple(0.0022, -0.0018, "Stalli Sosta Gratuita (Strisce Bianche)"),
-            Triple(-0.0025, -0.0015, "Area con Colonnina Ricarica EV e Sosta"),
-            Triple(0.0008, 0.0030, "Garage Coperto Custodito H24"),
-            Triple(-0.0032, 0.0005, "Parcheggio di Scambio con Trasporto Pubblico")
+            Triple(-0.0025, -0.0015, "Colonnina Ricarica EV & Sosta"),
+            Triple(0.0008, 0.0030, "Autorimessa Custodita H24"),
+            Triple(-0.0032, 0.0005, "Parcheggio Scambio Perimetrale")
+        )
+        val streetDirs = listOf(
+            "Asse Nord-Est • $areaLabel",
+            "Corso Sud-Est • $areaLabel",
+            "Via Perimetrale Nord-Ovest • $areaLabel",
+            "Hub Elettrico Ovest • $areaLabel",
+            "Viale Stazione / Est • $areaLabel",
+            "Anello Esterno Sud • $areaLabel"
         )
 
-        return offsets.mapIndexed { idx, (dLat, dLon, desc) ->
+        return specs.mapIndexed { idx, (dLat, dLon, desc) ->
             val pLat = center.latitude + dLat
             val pLon = center.longitude + dLon
+            val pt = LatLng(pLat, pLon)
             val dist = computeDistanceMeters(center.latitude, center.longitude, pLat, pLon).toInt()
-            
-            val isEv = idx == 3
-            val isFree = idx == 2
+
+            val isEv = idx == 3 || idx == 0
+            val isFree = idx == 2 || idx == 5
             val isGarage = idx == 0 || idx == 4
             val baseAvail = when (idx) {
                 0 -> 72
                 1 -> 45
-                2 -> 20
+                2 -> 64
                 3 -> 80
-                4 -> 65
-                else -> 50
+                4 -> 68
+                else -> 58
+            }
+
+            val hitZtl = zoneContext.firstOrNull { it.isPointInside(pt) }
+            val ztlName = hitZtl?.name ?: "Fuori ZTL"
+
+            val tariffLabel = when {
+                isFree -> "Gratuito (Strisce Bianche)"
+                isGarage -> "${currencySymbol}2,20/h (Custodito H24)"
+                else -> "${currencySymbol}1,20/h (08:00 - 20:00)"
             }
 
             MicroArea(
                 id = "dyn_park_${idx}_${(pLat * 1000).toInt()}_${(pLon * 1000).toInt()}",
-                name = "${desc} (#${idx + 1})",
-                streetName = "Via adiacente a ${String.format("%.4f, %.4f", center.latitude, center.longitude)}",
+                name = "$desc ($areaLabel)",
+                streetName = streetDirs[idx],
                 latitude = pLat,
                 longitude = pLon,
                 distanceMeters = dist,
                 radiusMeters = 50,
                 baselineAvailability = baseAvail,
-                blueLineTariff = if (isFree) "Gratuito (Disco orario 2h)" else if (isGarage) "€2,50/h (Custodito)" else "€1,50/h (08:00 - 20:00)",
-                whiteLineSpots = if (isFree) 12 else 2,
-                ztlZoneName = "Verifica varchi perimetrali",
-                isZtlBoundary = false,
-                cleaningSchedule = "Giovedì 00:00 - 06:00",
-                normX = 0.5f + (dLon * 50).toFloat(),
-                normY = 0.5f + (dLat * 50).toFloat(),
+                blueLineTariff = tariffLabel,
+                whiteLineSpots = if (isFree) 12 else if (idx == 1) 2 else 0,
+                ztlZoneName = ztlName,
+                isZtlBoundary = hitZtl != null,
+                cleaningSchedule = "Verificare segnaletica locale",
+                normX = (0.5f + (dLon * 50).toFloat()).coerceIn(0.08f, 0.92f),
+                normY = (0.5f + (dLat * 50).toFloat()).coerceIn(0.08f, 0.92f),
                 activeSignalsCount = if (baseAvail > 60) 1 else 0,
                 upcomingDeparturesCount = if (baseAvail < 30) 2 else 0,
                 hasEvCharging = isEv,

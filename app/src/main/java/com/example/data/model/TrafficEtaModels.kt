@@ -24,7 +24,9 @@ data class TrafficEtaResult(
     val condition: TrafficCondition,
     val estimatedArrivalEpochMs: Long,
     val estimatedArrivalTimeFormatted: String,
-    val routeSummary: String
+    val routeSummary: String,
+    val isLiveDirectionsApi: Boolean = false,
+    val overviewPolylinePoints: List<LatLng> = emptyList()
 ) {
     companion object {
         fun calculate(
@@ -76,6 +78,13 @@ data class TrafficEtaResult(
                 TrafficCondition.HEAVY -> "Coda e forte traffico (+${delayMinutes} min)"
             }
 
+            val previewPoints = listOf(
+                origin,
+                LatLng(origin.latitude * 0.65 + destination.latitude * 0.35, origin.longitude * 0.65 + destination.longitude * 0.35),
+                LatLng(origin.latitude * 0.35 + destination.latitude * 0.65, origin.longitude * 0.35 + destination.longitude * 0.65),
+                destination
+            )
+
             return TrafficEtaResult(
                 destinationId = destinationId,
                 destinationName = destinationName,
@@ -89,7 +98,9 @@ data class TrafficEtaResult(
                 condition = condition,
                 estimatedArrivalEpochMs = arrivalEpochMs,
                 estimatedArrivalTimeFormatted = arrivalFormatted,
-                routeSummary = summary
+                routeSummary = summary,
+                isLiveDirectionsApi = false,
+                overviewPolylinePoints = previewPoints
             )
         }
 

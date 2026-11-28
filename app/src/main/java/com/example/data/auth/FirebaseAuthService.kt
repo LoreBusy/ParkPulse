@@ -214,14 +214,14 @@ class FirebaseAuthService(
         try {
             val databaseId = try {
                 context.getString(R.string.firestore_database_id)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 ""
             }
-            val firestore = if (databaseId.isNotEmpty() && databaseId != "(default)") {
-                FirebaseFirestore.getInstance(databaseId)
-            } else {
-                FirebaseFirestore.getInstance()
+            if (databaseId.isBlank() || databaseId == "(default)") {
+                Log.w(TAG, "Named Firestore database ID missing; skipping profile sync.")
+                return
             }
+            val firestore = FirebaseFirestore.getInstance(databaseId)
 
             val userDoc = mapOf(
                 "userId" to user.uid,

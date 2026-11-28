@@ -152,13 +152,13 @@ fun CitySelectorBottomSheet(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isItalian) "Città più vicina (Posizione GPS)" else "Nearest City (GPS Location)",
+                            text = if (isItalian) "Posizione GPS Esatta (Località Attuale)" else "Exact GPS Position (Current Area)",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = if (isItalian) "Rileva e centra automaticamente la mappa" else "Auto-detect and center map on your area",
+                            text = if (isItalian) "Rileva il tuo comune/zona esatta e i parcheggi locali" else "Auto-detect your exact town/city and local parking",
                             fontSize = 11.sp,
                             color = Color.LightGray
                         )

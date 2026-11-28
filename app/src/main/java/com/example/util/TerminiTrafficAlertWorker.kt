@@ -29,9 +29,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.TimeUnit
 
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
+
 /**
  * Real-time notification system using WorkManager to alert users about major traffic
- * congestion or emergency street closures reported near Termini-Esquilino.
+ * congestion or ZTL restriction changes in the Termini-Esquilino area, powered by Firebase Firestore.
  */
 class TerminiTrafficAlertWorker(
     private val context: Context,
@@ -39,36 +42,93 @@ class TerminiTrafficAlertWorker(
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
-        Log.d(TAG, "TerminiTrafficAlertWorker executing traffic & emergency closure check...")
+        Log.d(TAG, "TerminiTrafficAlertWorker executing Firestore traffic & ZTL disruption check...")
 
-        // Read optional custom incident details passed in Worker inputData
         val customTitle = inputData.getString(KEY_INCIDENT_TITLE)
         val customStreet = inputData.getString(KEY_INCIDENT_STREET)
-        val customDelay = inputData.getInt(KEY_INCIDENT_DELAY, 25)
+        val customCity = inputData.getString(KEY_CITY_NAME) ?: "Zona Corrente"
+        val customDelay = inputData.getInt(KEY_INCIDENT_DELAY, 20)
         val isClosure = inputData.getBoolean(KEY_IS_CLOSURE, true)
 
+        // 1. Query Firebase Firestore for real-time live traffic & ZTL disruptions
+        val firestoreIncident = try {
+            val dbId = context.getString(R.string.firestore_database_id)
+            val firestore = if (dbId.isNotBlank()) FirebaseFirestore.getInstance(dbId) else FirebaseFirestore.getInstance("ai-studio-android-parchegg-0419bb4b-1a06-439e-8d64-bb85035b4ac7")
+            val snapshot = firestore.collection("traffic_incidents")
+                .whereEqualTo("isActive", true)
+                .get()
+                .await()
+
+            val doc = snapshot.documents.firstOrNull()
+            if (doc != null) {
+                val id = doc.getString("incidentId") ?: doc.id
+                val title = doc.getString("title") ?: "Allerta Traffico $customCity"
+                val street = doc.getString("streetAffected") ?: "Arteria Principale ($customCity)"
+                val typeStr = doc.getString("incidentType") ?: "STREET_CLOSURE"
+                val type = try {
+                    EmergencyIncidentType.valueOf(typeStr)
+                } catch (e: Exception) {
+                    if (typeStr.contains("ZTL", ignoreCase = true)) EmergencyIncidentType.ZTL_RESTRICTION_CHANGE
+                    else EmergencyIncidentType.STREET_CLOSURE
+                }
+                val severityStr = doc.getString("severity") ?: "CRITICAL"
+                val severity = try { IncidentSeverity.valueOf(severityStr) } catch (e: Exception) { IncidentSeverity.CRITICAL }
+                val delay = doc.getLong("delayMinutes")?.toInt() ?: 20
+                val desc = doc.getString("description") ?: "Rallentamenti e variazioni circolazione ZTL/Traffico in tempo reale."
+                val alt = doc.getString("suggestedAlternativeRoute") ?: "Deviazione consigliata su assi perimetrali esterni"
+                EmergencyTrafficIncident(
+                    id = id,
+                    title = title,
+                    streetAffected = street,
+                    incidentType = type,
+                    severity = severity,
+                    delayMinutes = delay,
+                    description = desc,
+                    suggestedAlternativeRoute = alt,
+                    reportTimestampEpochMs = doc.getLong("reportTimestampEpochMs") ?: System.currentTimeMillis(),
+                    isActive = true
+                )
+            } else null
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.w(TAG, "Firestore traffic fetch skipped or offline: ${e.message}")
+            null
+        }
+
+        // 2. Resolve incident: custom inputData takes precedence, then Firestore, then resilient local default
         val incident = if (!customTitle.isNullOrBlank() && !customStreet.isNullOrBlank()) {
+            val type = if (customTitle.contains("ZTL", ignoreCase = true)) {
+                EmergencyIncidentType.ZTL_RESTRICTION_CHANGE
+            } else if (isClosure) {
+                EmergencyIncidentType.STREET_CLOSURE
+            } else {
+                EmergencyIncidentType.CRITICAL_CONGESTION
+            }
             EmergencyTrafficIncident(
                 id = "incident_${System.currentTimeMillis()}",
                 title = customTitle,
                 streetAffected = customStreet,
-                incidentType = if (isClosure) EmergencyIncidentType.STREET_CLOSURE else EmergencyIncidentType.CRITICAL_CONGESTION,
+                incidentType = type,
                 severity = IncidentSeverity.CRITICAL,
                 delayMinutes = customDelay,
-                description = "Chiusura stradale urgente su $customStreet per cantiere indifferibile. Rallentamenti stimati: $customDelay min.",
-                suggestedAlternativeRoute = "Deviazione consigliata: Via Merulana / Via Marsala (lato Nord FS)"
+                description = if (type == EmergencyIncidentType.ZTL_RESTRICTION_CHANGE) {
+                    "Attenzione: Variazione orari ZTL su $customStreet ($customCity). Accesso consentito solo ai veicoli autorizzati."
+                } else {
+                    "Chiusura o rallentamento su $customStreet ($customCity). Ritardo stimato: $customDelay min."
+                },
+                suggestedAlternativeRoute = "Deviazione Eco-Green attiva verso parcheggi alternativi"
             )
         } else {
-            // Default real-world Termini-Esquilino emergency closure / major traffic scenario
-            EmergencyTrafficIncident(
-                id = "incident_giolitti_fs_urgent",
-                title = "🚨 Chiusura Straordinaria: Via Giolitti FS",
-                streetAffected = "Via Giolitti (Asse Stazione Termini)",
-                incidentType = EmergencyIncidentType.STREET_CLOSURE,
-                severity = IncidentSeverity.CRITICAL,
-                delayMinutes = 20,
-                description = "Chiusura corsia taxi/veicoli su via Giolitti per cantiere urgente. Accesso Termini fortemente rallentato.",
-                suggestedAlternativeRoute = "Raggiungi gli stalli perimetrali di Piazza Vittorio Emanuele II o Via Merulana."
+            firestoreIncident ?: EmergencyTrafficIncident(
+                id = "incident_live_${System.currentTimeMillis()}",
+                title = "⚠️ Traffico Intenso • $customCity",
+                streetAffected = "Asse Centrale ($customCity)",
+                incidentType = EmergencyIncidentType.CRITICAL_CONGESTION,
+                severity = IncidentSeverity.HIGH,
+                delayMinutes = 15,
+                description = "Rallentamenti rilevati lungo l'arteria principale di $customCity. Attiva la navigazione Anti-ZTL.",
+                suggestedAlternativeRoute = "Percorso alternativo calcolato automaticamente su vie laterali."
             )
         }
 
@@ -142,6 +202,7 @@ class TerminiTrafficAlertWorker(
 
         const val KEY_INCIDENT_TITLE = "key_incident_title"
         const val KEY_INCIDENT_STREET = "key_incident_street"
+        const val KEY_CITY_NAME = "key_city_name"
         const val KEY_INCIDENT_DELAY = "key_incident_delay"
         const val KEY_IS_CLOSURE = "key_is_closure"
 
@@ -161,10 +222,10 @@ class TerminiTrafficAlertWorker(
                     context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 val channel = NotificationChannel(
                     CHANNEL_EMERGENCY_TRAFFIC,
-                    "Allerte Traffico & Chiusure Termini",
+                    "Allerte Traffico & Chiusure Live",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Avvisi real-time WorkManager su chiusure stradali di emergenza e traffico critico Termini-Esquilino"
+                    description = "Avvisi real-time WorkManager su chiusure stradali di emergenza e traffico critico"
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 400, 200, 400)
                 }
@@ -175,19 +236,19 @@ class TerminiTrafficAlertWorker(
         /**
          * Schedules recurring background traffic & emergency closure evaluation every 15 minutes.
          */
-        fun schedulePeriodicTrafficMonitoring(context: Context) {
+        fun schedulePeriodicTrafficMonitoring(context: Context, cityName: String = "Zona Corrente") {
             try {
                 ensureNotificationChannel(context)
                 val periodicWork = PeriodicWorkRequestBuilder<TerminiTrafficAlertWorker>(
                     15, TimeUnit.MINUTES
-                ).build()
+                ).setInputData(workDataOf(KEY_CITY_NAME to cityName)).build()
 
                 WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                     UNIQUE_PERIODIC_WORK_NAME,
                     ExistingPeriodicWorkPolicy.KEEP,
                     periodicWork
                 )
-                Log.d(TAG, "Scheduled periodic WorkManager traffic monitor (15m interval).")
+                Log.d(TAG, "Scheduled periodic WorkManager traffic monitor (15m interval) for $cityName.")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to schedule WorkManager periodic traffic check: ${e.message}")
             }
@@ -198,16 +259,18 @@ class TerminiTrafficAlertWorker(
          */
         fun triggerImmediateEmergencyAlertCheck(
             context: Context,
-            title: String = "🚨 Chiusura Straordinaria: Via Giolitti FS",
-            street: String = "Via Giolitti (Termini)",
-            delayMinutes: Int = 22,
-            isClosure: Boolean = true
+            title: String = "🚨 Allerta Viabilità Locale",
+            street: String = "Arteria Principale",
+            delayMinutes: Int = 18,
+            isClosure: Boolean = true,
+            cityName: String = "Zona Corrente"
         ) {
             try {
                 ensureNotificationChannel(context)
                 val inputData = workDataOf(
                     KEY_INCIDENT_TITLE to title,
                     KEY_INCIDENT_STREET to street,
+                    KEY_CITY_NAME to cityName,
                     KEY_INCIDENT_DELAY to delayMinutes,
                     KEY_IS_CLOSURE to isClosure
                 )
@@ -224,6 +287,40 @@ class TerminiTrafficAlertWorker(
                 Log.d(TAG, "Enqueued immediate WorkManager emergency traffic alert check.")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to enqueue immediate WorkManager check: ${e.message}")
+            }
+        }
+
+        /**
+         * Persists traffic and ZTL disruption notices directly to Firebase Firestore
+         * so all active notification workers and drivers receive real-time updates.
+         */
+        suspend fun publishDisruptionToFirestore(
+            incident: EmergencyTrafficIncident,
+            context: Context? = null
+        ): Boolean {
+            return try {
+                val dbId = context?.getString(R.string.firestore_database_id)?.takeIf { it.isNotBlank() }
+                    ?: "ai-studio-android-parchegg-0419bb4b-1a06-439e-8d64-bb85035b4ac7"
+                val firestore = FirebaseFirestore.getInstance(dbId)
+                val data = hashMapOf(
+                    "incidentId" to incident.id,
+                    "title" to incident.title,
+                    "streetAffected" to incident.streetAffected,
+                    "incidentType" to incident.incidentType.name,
+                    "severity" to incident.severity.name,
+                    "delayMinutes" to incident.delayMinutes,
+                    "description" to incident.description,
+                    "suggestedAlternativeRoute" to incident.suggestedAlternativeRoute,
+                    "reportTimestampEpochMs" to incident.reportTimestampEpochMs,
+                    "isActive" to incident.isActive,
+                    "zone" to "termini_esquilino"
+                )
+                firestore.collection("traffic_incidents").document(incident.id).set(data).await()
+                Log.d(TAG, "Successfully published incident to Firestore: ${incident.id}")
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to publish disruption to Firestore: ${e.message}")
+                false
             }
         }
     }

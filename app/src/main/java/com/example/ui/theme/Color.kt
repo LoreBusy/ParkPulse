@@ -26,10 +26,15 @@ val DarkSurfaceElevated = Color(0xFF24334F)
 val LightBackground = Color(0xFFF4F6F9)
 val LightSurface = Color(0xFFFFFFFF)
 val LightSurfaceVariant = Color(0xFFE8ECF2)
+val LightSurfaceElevated = Color(0xFFF0F3F8)
 
 val TextPrimaryDark = Color(0xFFF1F5F9)
 val TextSecondaryDark = Color(0xFF94A3B8)
 val TextMutedDark = Color(0xFF64748B)
+
+val TextPrimaryLight = Color(0xFF191C1E)
+val TextSecondaryLight = Color(0xFF43474E)
+val TextMutedLight = Color(0xFF73777F)
 
 // Parking Availability Colors
 val AvailGreen = Color(0xFF27AE60)
@@ -44,4 +49,30 @@ val ZtlCaution = Color(0xFFFF9800)
 val ZtlRestricted = Color(0xFFD32F2F)
 val BlueLineZone = Color(0xFF1976D2)
 val WhiteLineFree = Color(0xFF43A047)
+
+// Specialized High-Contrast Night-Time Parking Visibility Tokens
+val NightSearchNeonGreen = Color(0xFF00E676)
+val NightSearchElectricBlue = Color(0xFF00B0FF)
+val NightSearchLuminousAmber = Color(0xFFFFB300)
+val NightSearchVividRed = Color(0xFFFF5252)
+val NightSearchRoadTarmac = Color(0xFF182030)
+val NightSearchCardBackground = Color(0xFF111827)
+
+// M3 Surface Hierarchy & Accessible Contrast Helpers
+val DarkSurfaceLowest = Color(0xFF070B14)
+val DarkSurfaceContainer = Color(0xFF131C2E)
+val DarkSurfaceContainerHigh = Color(0xFF1A263D)
+val DarkSurfaceContainerHighest = Color(0xFF22314E)
+val DarkOutlineVariant = Color(0xFF2A3956)
+
+val LightSurfaceLowest = Color(0xFFFFFFFF)
+val LightSurfaceContainer = Color(0xFFF1F5F9)
+val LightSurfaceContainerHigh = Color(0xFFE6ECF4)
+val LightSurfaceContainerHighest = Color(0xFFDCE4EF)
+val LightOutlineVariant = Color(0xFFCBD5E1)
+
+val BlueLineZoneLightSafe = Color(0xFF0369A1)
+val RomanGoldLightSafe = Color(0xFFB45309)
+val AvailGreenLightSafe = Color(0xFF15803D)
+val BrandAccentTeal = Color(0xFF0D9488)
 

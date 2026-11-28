@@ -82,6 +82,8 @@ fun RechartsDensityRadarView(
     onSelectArea: (MicroArea) -> Unit,
     onStartNavigation: (MicroArea) -> Unit,
     onOpenMlTrends: (MicroArea) -> Unit,
+    onOpenD3TimeSeries: ((MicroArea) -> Unit)? = null,
+    cityName: String = "Zona Locale",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -137,7 +139,7 @@ fun RechartsDensityRadarView(
                         color = Color.White
                     )
                     Text(
-                        text = "Intensità disponibilità e saturazione Termini (Recharts)",
+                        text = "Intensità disponibilità e saturazione $cityName (Recharts)",
                         fontSize = 11.sp,
                         color = RomanGold
                     )
@@ -184,7 +186,7 @@ fun RechartsDensityRadarView(
                             else -> AvailRed
                         }
                     )
-                    Text("Asse FS Termini", fontSize = 9.sp, color = Color.LightGray)
+                    Text("Area $cityName", fontSize = 9.sp, color = Color.LightGray, maxLines = 1)
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -201,7 +203,7 @@ fun RechartsDensityRadarView(
                 Column(modifier = Modifier.weight(1.2f)) {
                     Text("Zona Più Scorrevole", fontSize = 10.sp, color = Color.Gray)
                     Text(
-                        text = bestArea?.name ?: "P.zza Vittorio",
+                        text = bestArea?.name ?: "Area Centrale",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = AvailGreen,
@@ -489,32 +491,25 @@ fun RechartsDensityRadarView(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Navigate Button (triggers Google Maps intent with coordinates)
+                        // Navigate Button (starts built-in turn-by-turn navigator)
                         Button(
-                            onClick = {
-                                NavigationHelper.launchGoogleMaps(
-                                    context = context,
-                                    latitude = area.latitude,
-                                    longitude = area.longitude,
-                                    destinationName = "${area.name} (${area.streetName})"
-                                )
-                            },
+                            onClick = { onStartNavigation(area) },
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
                             modifier = Modifier
                                 .weight(1.3f)
-                                .height(40.dp)
+                                .height(48.dp)
                                 .testTag("navigate_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.NearMe,
-                                contentDescription = "Naviga con Google Maps",
+                                contentDescription = "Avvia Navigatore in-app",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Naviga (Google Maps)",
+                                text = "Avvia Navigatore",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -543,6 +538,33 @@ fun RechartsDensityRadarView(
                                 fontSize = 11.sp,
                                 color = RomanGold,
                                 fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    if (onOpenD3TimeSeries != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(
+                            onClick = { onOpenD3TimeSeries(area) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                                .testTag("btn_radar_open_d3_timeseries")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Timeline,
+                                contentDescription = null,
+                                tint = Color(0xFF0F141C),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Grafico Time-Series D3.js & Picchi Orari",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F141C)
                             )
                         }
                     }

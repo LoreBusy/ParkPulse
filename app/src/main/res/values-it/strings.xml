@@ -53,4 +53,8 @@
     <string name="language_selection">Lingua</string>
     <string name="lang_english">English (US)</string>
     <string name="lang_italian">Italiano (IT)</string>
+
+    <!-- Home Screen Widget -->
+    <string name="widget_favorite_parking_name">Posti Vicino al Preferito</string>
+    <string name="widget_favorite_parking_description">Mostra in tempo reale il numero di parcheggi disponibili vicino al tuo parcheggio preferito e lo stato ZTL.</string>
 </resources>

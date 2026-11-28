@@ -4,7 +4,8 @@ enum class EmergencyIncidentType(val label: String) {
     STREET_CLOSURE("Chiusura Stradale Emergenza"),
     CRITICAL_CONGESTION("Traffico Saturo / Blocco"),
     ROADWORKS_TRAM("Cantiere e Lavori in Corso"),
-    ACCIDENT("Incidente Stradale / Deviazione")
+    ACCIDENT("Incidente Stradale / Deviazione"),
+    ZTL_RESTRICTION_CHANGE("Modifica Restrizioni ZTL Termini-Esquilino")
 }
 
 enum class IncidentSeverity {

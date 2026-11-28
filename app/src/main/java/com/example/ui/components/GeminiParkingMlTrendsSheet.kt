@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Nightlight
+import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
@@ -47,6 +48,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -60,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,25 +74,36 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.ai.FirestoreParkingMlEngine
+import com.example.data.model.AreaHistoricalAvailability
 import com.example.data.model.HourlyTrendPoint
+import com.example.data.model.OutdoorParkingWeatherAlert
+import com.example.data.model.TerminiEsquilinoTimeSlot
+import com.example.data.model.TimeSlotParkingPrediction
 import kotlin.math.roundToInt
 import com.example.data.model.MicroArea
 import com.example.data.model.MlParkingPrediction
 import com.example.ui.theme.AvailAmber
 import com.example.ui.theme.AvailGreen
 import com.example.ui.theme.AvailRed
+import com.example.ui.theme.BrandNeonCyan
 import com.example.ui.theme.DarkSurfaceVariant
 import com.example.ui.theme.RomanGold
 import com.example.ui.theme.TerracottaPrimary
 
 @OptIn(ExperimentalMaterial3Api::class)
+
 @Composable
 fun GeminiParkingMlTrendsSheet(
     targetArea: MicroArea?,
     prediction: MlParkingPrediction?,
     isLoading: Boolean,
     onRefreshPrediction: (forceLocal: Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    cityName: String = "Zona Locale",
+    historicalAvailability: AreaHistoricalAvailability? = null,
+    weatherAlert: OutdoorParkingWeatherAlert? = null,
+    onSelectEcoParking: ((MicroArea) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedHourPoint by remember { mutableStateOf<HourlyTrendPoint?>(null) }
@@ -139,7 +153,7 @@ fun GeminiParkingMlTrendsSheet(
                             color = Color.White
                         )
                         Text(
-                            text = "Analisi Sosta Quadrante Termini–Esquilino",
+                            text = "Analisi Sosta Locale • $cityName",
                             fontSize = 11.sp,
                             color = RomanGold
                         )
@@ -187,13 +201,13 @@ fun GeminiParkingMlTrendsSheet(
                 ) {
                     Column {
                         Text(
-                            text = targetArea?.name ?: prediction?.targetAreaName ?: "Area Stazione Termini",
+                            text = targetArea?.name ?: prediction?.targetAreaName ?: "Area Sosta Selezionata",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Text(
-                            text = targetArea?.streetName ?: "Quadrante Esquilino • Dati FS & Mobilità Roma",
+                            text = targetArea?.streetName ?: "$cityName • Mobilità Urbana Live",
                             fontSize = 11.sp,
                             color = Color.LightGray
                         )
@@ -202,7 +216,7 @@ fun GeminiParkingMlTrendsSheet(
                     IconButton(
                         onClick = { onRefreshPrediction(false) },
                         enabled = !isLoading,
-                        modifier = Modifier.size(32.dp).testTag("btn_refresh_ml_forecast")
+                        modifier = Modifier.size(48.dp).testTag("btn_refresh_ml_forecast")
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(
@@ -235,8 +249,10 @@ fun GeminiParkingMlTrendsSheet(
                 val tabs = listOf(
                     Triple(0, "Barre 24h", Icons.Default.BarChart),
                     Triple(1, "Curva Area", Icons.Default.Timeline),
-                    Triple(2, "Migliori Orari", Icons.Default.CheckCircle),
-                    Triple(3, "Settimana", Icons.Default.CalendarMonth)
+                    Triple(2, "Fasce ML", Icons.Default.Speed),
+                    Triple(3, "Migliori Orari", Icons.Default.CheckCircle),
+                    Triple(4, "Settimana", Icons.Default.CalendarMonth),
+                    Triple(5, "D3.js Series", Icons.Default.QueryStats)
                 )
 
                 tabs.forEach { (index, title, icon) ->
@@ -287,7 +303,7 @@ fun GeminiParkingMlTrendsSheet(
                         CircularProgressIndicator(color = RomanGold, modifier = Modifier.size(28.dp))
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Elaborazione trend storici Termini in corso...",
+                            text = "Elaborazione trend storici locali in corso...",
                             fontSize = 12.sp,
                             color = Color.LightGray
                         )
@@ -313,14 +329,39 @@ fun GeminiParkingMlTrendsSheet(
                         )
                     }
                     2 -> {
-                        // TAB 2: Best Times of Day Dashboard Guide for Termini
-                        BestTimesOfDayDashboardView(prediction = prediction)
+                        // TAB 2: Predictive Future Time-Slot Forecast + Historical Firestore ML Likelihood
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (targetArea != null) {
+                                val resolvedHist = historicalAvailability
+                                    ?: AreaHistoricalAvailability.generateBaseline(targetArea)
+                                FutureTimeSlotPredictionCard(
+                                    area = targetArea,
+                                    historicalData = resolvedHist,
+                                    weatherAlert = weatherAlert,
+                                    onSelectLowCongestionEco = onSelectEcoParking
+                                )
+                            }
+                            FirestoreTimeSlotLikelihoodView(targetArea = targetArea, cityName = cityName)
+                        }
                     }
                     3 -> {
-                        // TAB 3: Weekday vs Weekend Historical Trend Comparison
-                        WeeklyHistoricalComparisonView()
+                        // TAB 3: Best Times of Day Dashboard Guide
+                        BestTimesOfDayDashboardView(prediction = prediction, cityName = cityName)
+                    }
+                    4 -> {
+                        // TAB 4: Weekday vs Weekend Historical Trend Comparison
+                        WeeklyHistoricalComparisonView(cityName = cityName)
+                    }
+                    5 -> {
+                        // TAB 5: D3.js Time-Series Graph with Peak Hours identification
+                        D3TimeSeriesAvailabilityGraph(
+                            availableAreas = listOfNotNull(targetArea),
+                            initialSelectedArea = targetArea,
+                            cityName = cityName
+                        )
                     }
                 }
+
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -339,7 +380,7 @@ fun GeminiParkingMlTrendsSheet(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Consiglio di Mobilità Termini:",
+                                text = "Consiglio di Mobilità • $cityName:",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = RomanGold
@@ -432,7 +473,7 @@ private fun RechartsHistoricalOccupancyBarChart(
                         )
                     }
                     Text(
-                        text = "Stalli occupati e soglia di saturazione per ${targetArea?.streetName ?: "Termini"}",
+                        text = "Stalli occupati e soglia di saturazione per ${targetArea?.streetName ?: "Zona Locale"}",
                         fontSize = 10.sp,
                         color = Color.LightGray
                     )
@@ -776,7 +817,7 @@ private fun RechartsHistoricalOccupancyBarChart(
 
                         // Actionable Predictive Insight
                         val predictionInsight = when {
-                            activePoint.occupancyPercent >= 80 -> "⚠️ Fascia ad altissima saturazione pendolari FS: probabilità di sosta immediata < 18%. Consigliato il perimetro esterno di Piazza Vittorio o via Merulana."
+                            activePoint.occupancyPercent >= 80 -> "⚠️ Fascia ad altissima saturazione traffico: probabilità di sosta immediata < 18%. Consigliato spostarsi sul perimetro esterno."
                             activePoint.occupancyPercent >= 50 -> "ℹ️ Occupazione moderata con discreto ricambio: tempo medio di ricerca stimato in 5-8 minuti."
                             else -> "✅ Momento ottimale per parcheggiare: alta probabilità di trovare posto libero subito (< 3 minuti di ricerca)."
                         }
@@ -1065,7 +1106,10 @@ private fun RechartsStyleAvailabilityDashboard(
  * Breaks down morning, lunchtime, evening, and critical rush hours with actionable guidance.
  */
 @Composable
-private fun BestTimesOfDayDashboardView(prediction: MlParkingPrediction) {
+private fun BestTimesOfDayDashboardView(
+    prediction: MlParkingPrediction,
+    cityName: String = "Zona Locale"
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Optimal Times Header Banner
         Card(
@@ -1089,7 +1133,7 @@ private fun BestTimesOfDayDashboardView(prediction: MlParkingPrediction) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "MIGLIORI ORARI PER PARCHEGGIARE A TERMINI",
+                        text = "MIGLIORI ORARI PER PARCHEGGIARE • ${cityName.uppercase()}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = AvailGreen
@@ -1111,7 +1155,7 @@ private fun BestTimesOfDayDashboardView(prediction: MlParkingPrediction) {
             title = "07:00 – 08:30 • Mattina Presto",
             probText = "~72% Stalli Liberi",
             probColor = AvailGreen,
-            description = "Ideale per partenze Trenitalia/Italo. I posti su via Giolitti e via Marsala sono ancora liberi dalla sosta notturna.",
+            description = "Ideale prima dell'apertura uffici e attività commerciali. Alta disponibilità sulle vie principali di $cityName.",
             avgWait = "Attesa stimata: < 4 min"
         )
 
@@ -1122,7 +1166,7 @@ private fun BestTimesOfDayDashboardView(prediction: MlParkingPrediction) {
             title = "13:45 – 15:15 • Pausa Pranzo",
             probText = "~48% Stalli Liberi",
             probColor = AvailAmber,
-            description = "Forte rotazione per cambio turno e uffici ministeriali. Buona disponibilità intorno a Piazza Dante e via Turati.",
+            description = "Forte rotazione per cambio turno lavorativo. Buona disponibilità nelle vie perimetrali di $cityName.",
             avgWait = "Attesa stimata: 5 - 8 min"
         )
 
@@ -1130,10 +1174,10 @@ private fun BestTimesOfDayDashboardView(prediction: MlParkingPrediction) {
         TimeWindowCard(
             icon = Icons.Default.Nightlight,
             iconTint = Color(0xFF81D4FA),
-            title = "Dopo le 19:45 • Sosta Serale Gratuita",
+            title = "Dopo le 19:45 • Sosta Serale",
             probText = "~68% Stalli Liberi",
             probColor = AvailGreen,
-            description = "Strisce blu tariffate solo fino alle 20:00 (poi sosta gratuita tutta la notte). I pendolari lasciano liberi centinaia di stalli.",
+            description = "Molte strisce blu passano in fascia serale agevolata o gratuita dopo le 20:00. Maggiore rotazione vicino al centro.",
             avgWait = "Attesa stimata: < 3 min"
         )
 
@@ -1174,12 +1218,12 @@ private fun BestTimesOfDayDashboardView(prediction: MlParkingPrediction) {
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Saturazione massima asse Termini. Consigliato puntare direttamente sui garage convenzionati o parcheggiare oltre via Merulana.",
+                    text = "Saturazione massima nel nucleo centrale di $cityName. Consigliato puntare sui parcheggi scambiatori o aree esterne a ZTL.",
                     fontSize = 10.sp,
                     color = Color.LightGray
                 )
                 Text(
-                    text = "Tempo medio ricerca a vuoto: 18 – 25 minuti",
+                    text = "Tempo medio ricerca a vuoto: 15 – 22 minuti",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFFFF8A80)
@@ -1259,7 +1303,7 @@ private fun TimeWindowCard(
  * Weekday vs Weekend Historical Comparison View
  */
 @Composable
-private fun WeeklyHistoricalComparisonView() {
+private fun WeeklyHistoricalComparisonView(cityName: String = "Zona Locale") {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Card(
             shape = RoundedCornerShape(10.dp),
@@ -1275,10 +1319,10 @@ private fun WeeklyHistoricalComparisonView() {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "• Pendolari FS ad alta velocità saturano via Marsala e via Giolitti entro le 09:15\n" +
-                           "• ZTL Centro Storico attiva: varchi presidiati 06:30 - 18:00\n" +
+                    text = "• Afflusso pendolare e lavorativo nelle arterie principali di $cityName dalle 08:30 alle 12:30\n" +
+                           "• Eventuali varchi ZTL / LEZ attivi secondo la disciplina comunale vigente\n" +
                            "• Miglior orario: Prima delle 08:30 o tra le 14:00 e le 15:30\n" +
-                           "• Strisce blu a pagamento €1,50/ora (08:00 - 20:00)",
+                           "• Controlla sempre le strisce bianche gratuite adiacenti ai settori centrali",
                     fontSize = 10.sp,
                     color = Color.White,
                     lineHeight = 15.sp
@@ -1300,10 +1344,10 @@ private fun WeeklyHistoricalComparisonView() {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "• Sabato mattina: forte afflusso per Mercato Esquilino (09:00 - 13:00)\n" +
-                           "• Domenica: ZTL diurna NON attiva (accessibilità libera)\n" +
-                           "• Sosta strisce blu GRATUITA la Domenica in tutto il Rione Esquilino\n" +
-                           "• Sabato sera: afflusso movida Rione Monti e via Urbana",
+                    text = "• Sabato mattina: rotazione sostenuta vicino a mercati rionali e aree pedonali\n" +
+                           "• Domenica: nella maggior parte dei comuni le ZTL feriali e le strisce blu sono sospese o agevolate\n" +
+                           "• Verificare sempre la segnaletica verticale locale in caso di eventi o lavaggio strade\n" +
+                           "• Sabato sera: alta richiesta presso le zone serali di $cityName",
                     fontSize = 10.sp,
                     color = Color.White,
                     lineHeight = 15.sp
@@ -1312,3 +1356,205 @@ private fun WeeklyHistoricalComparisonView() {
         }
     }
 }
+
+@Composable
+fun FirestoreTimeSlotLikelihoodView(
+    targetArea: MicroArea?,
+    cityName: String = "Zona Locale"
+) {
+    val timeSlotPredictions = remember(targetArea) {
+        FirestoreParkingMlEngine.getAllTimeSlotPredictions(targetArea)
+    }
+    var selectedSlot by remember { mutableStateOf(TerminiEsquilinoTimeSlot.MORNING) }
+    val currentPrediction = timeSlotPredictions.firstOrNull { it.slot == selectedSlot }
+        ?: timeSlotPredictions.first()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("firestore_time_slot_likelihood_view")
+    ) {
+        Text(
+            text = "PROBABILITÀ DI SOSTA PER FASCIA ORARIA",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.5.sp,
+            color = Color.White
+        )
+        Text(
+            text = "Modello ML basato sui dati storici di $cityName",
+            fontSize = 11.sp,
+            color = Color.LightGray
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Horizontal Time Slot Selector
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            TerminiEsquilinoTimeSlot.entries.forEach { slot ->
+                val isSelected = slot == selectedSlot
+                val slotPred = timeSlotPredictions.firstOrNull { it.slot == slot }
+                val slotColor = Color(slotPred?.colorHex ?: 0xFF00E676)
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) slotColor.copy(alpha = 0.22f) else Color(0xFF141A24),
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 0.8.dp,
+                        color = if (isSelected) slotColor else Color(0xFF283648)
+                    ),
+                    onClick = { selectedSlot = slot },
+                    modifier = Modifier.testTag("slot_chip_${slot.slotId}")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = slot.title,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else Color.LightGray
+                        )
+                        Text(
+                            text = "${slotPred?.likelihoodPercent ?: 50}% prob.",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            color = slotColor
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Big Likelihood Card with Percentage
+        val badgeColor = Color(currentPrediction.colorHex)
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF141A25)),
+            border = BorderStroke(1.2.dp, badgeColor.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth().testTag("likelihood_hero_card")
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = currentPrediction.slot.title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Fascia oraria: ${currentPrediction.slot.timeRange}",
+                            fontSize = 11.sp,
+                            color = Color.LightGray
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = badgeColor.copy(alpha = 0.2f),
+                        border = BorderStroke(1.dp, badgeColor)
+                    ) {
+                        Text(
+                            text = currentPrediction.likelihoodCategory,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = badgeColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Percentage Gauge Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${currentPrediction.likelihoodPercent}%",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Black,
+                        color = badgeColor
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Likelihood to find parking (Probabilità di trovare posto)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        LinearProgressIndicator(
+                            progress = { currentPrediction.likelihoodPercent / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = badgeColor,
+                            trackColor = Color(0xFF232D3B)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = currentPrediction.slot.description,
+                    fontSize = 11.sp,
+                    color = Color.LightGray
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "⏱️ Tempo stimato ricerca: ~${currentPrediction.averageSearchMinutes} min",
+                        fontSize = 11.sp,
+                        color = RomanGold,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Rotazione: ${currentPrediction.turnoverRate}",
+                        fontSize = 11.sp,
+                        color = Color.LightGray
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "📍 Vie consigliate: ${currentPrediction.recommendedStreets.joinToString(", ")}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = BrandNeonCyan
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = "📊 Basato su ${currentPrediction.historicalSampleCount} report e telemetrie storiche in Cloud Firestore",
+                    fontSize = 10.sp,
+                    color = Color.Gray
+                )
+            }
+        }
+    }
+}
+

@@ -27,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.History
@@ -81,6 +83,7 @@ import com.example.data.model.UserProfile
 import com.example.data.model.VehiclePermitType
 import com.example.ui.theme.AvailAmber
 import com.example.ui.theme.AvailGreen
+import com.example.ui.theme.BrandNeonCyan
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
 import com.example.ui.theme.RomanGold
@@ -432,7 +435,7 @@ fun MyActivityDashboard(
                                     color = RomanGold
                                 )
                                 Text(
-                                    text = "Riconoscimenti Community Roma",
+                                    text = "Riconoscimenti Community ParkPulse",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
@@ -1107,7 +1110,7 @@ private fun BadgeDetailsDialog(
 
                 Text(
                     text = if (badge.isUnlocked) {
-                        "Complimenti! Hai dimostrato grande senso civico aiutando la mobilità urbana di Roma."
+                        "Complimenti! Hai dimostrato grande senso civico aiutando la mobilità urbana della community."
                     } else {
                         "Suggerimento: Continua a segnalare stalli liberati o verifica le segnalazioni di altri utenti per sbloccare questo riconoscimento."
                     },
@@ -1152,6 +1155,11 @@ private fun ActivityRecordCard(
         UserActivityType.VERIFIED_SPOT -> AvailGreen
         UserActivityType.FOUND_SPOT -> AvailGreen
         UserActivityType.COMMUNITY_BONUS -> RomanGold
+        UserActivityType.OCCUPANCY_STATUS_UPDATE -> BrandNeonCyan
+        UserActivityType.HELPED_DRIVER_SPOT -> RomanGold
+        UserActivityType.ECO_LOW_CONGESTION_PARKING -> BrandNeonCyan
+        UserActivityType.ECO_BIKE_MOBILITY -> AvailGreen
+        UserActivityType.ECO_PUBLIC_TRANSIT -> RomanGold
     }
 
     val typeIcon = when (record.type) {
@@ -1160,6 +1168,11 @@ private fun ActivityRecordCard(
         UserActivityType.VERIFIED_SPOT -> Icons.Default.RateReview
         UserActivityType.FOUND_SPOT -> Icons.Default.CheckCircle
         UserActivityType.COMMUNITY_BONUS -> Icons.Default.EmojiEvents
+        UserActivityType.OCCUPANCY_STATUS_UPDATE -> Icons.Default.LocalParking
+        UserActivityType.HELPED_DRIVER_SPOT -> Icons.Default.EmojiEvents
+        UserActivityType.ECO_LOW_CONGESTION_PARKING -> Icons.Default.Eco
+        UserActivityType.ECO_BIKE_MOBILITY -> Icons.AutoMirrored.Filled.DirectionsBike
+        UserActivityType.ECO_PUBLIC_TRANSIT -> Icons.Default.DirectionsBus
     }
 
     Card(
@@ -1277,42 +1290,26 @@ private fun ActivityRecordCard(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // Smart Navigator Button
-                        Button(
-                            onClick = onNavigate,
-                            colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
-                            shape = RoundedCornerShape(6.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier
-                                .height(30.dp)
-                                .testTag("open_maps_btn_${record.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Navigation,
-                                contentDescription = null,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Naviga",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        // External Maps Option (Waze / Google Maps)
-                        IconButton(
-                            onClick = onOpenInMaps,
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Navigation,
-                                contentDescription = "Apri in Maps o Waze",
-                                tint = Color(0xFF64B5F6),
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
+                    Button(
+                        onClick = onNavigate,
+                        colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .testTag("open_maps_btn_${record.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Navigation,
+                            contentDescription = "Avvia Navigatore in-app",
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Naviga",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

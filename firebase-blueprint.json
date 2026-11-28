@@ -25,6 +25,22 @@
           "type": "integer",
           "description": "Gamification reward points earned by helping the community."
         },
+        "ecoPoints": {
+          "type": "integer",
+          "description": "Dedicated Eco Points earned by choosing low-congestion parking, cycling, or public transit."
+        },
+        "lowCongestionChoicesCount": {
+          "type": "integer",
+          "description": "Number of low-congestion parking choices recorded by the user."
+        },
+        "bikeUsageCount": {
+          "type": "integer",
+          "description": "Number of bicycle eco trips recorded by the user."
+        },
+        "publicTransitCount": {
+          "type": "integer",
+          "description": "Number of public transit eco trips recorded by the user."
+        },
         "karmaScore": {
           "type": "integer",
           "description": "Community trust karma rating (0-100)."
@@ -53,6 +69,14 @@
         "favoriteAreaIds": {
           "type": "array",
           "description": "List of favorite saved parking area IDs."
+        },
+        "favoriteAvailabilityAlertsEnabled": {
+          "type": "boolean",
+          "description": "Whether push alerts for favorite availability thresholds are enabled."
+        },
+        "favoriteAvailabilityAlertThreshold": {
+          "type": "integer",
+          "description": "Minimum availability percentage (20-95) that triggers an FCM alert."
         },
         "createdAt": {
           "type": "string",
@@ -172,6 +196,43 @@
         }
       },
       "required": ["incidentId", "title", "streetAffected"]
+    },
+    "FavoriteParkingSpot": {
+      "title": "FavoriteParkingSpot",
+      "description": "A user's favorite parking spot persisted in Firestore with coordinates, tariff, and FCM notification threshold.",
+      "type": "object",
+      "properties": {
+        "areaId": { "type": "string" },
+        "name": { "type": "string" },
+        "streetName": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "tariff": { "type": "string" },
+        "baselineAvailability": { "type": "integer" },
+        "alertThresholdPercent": { "type": "integer" },
+        "alertsEnabled": { "type": "boolean" },
+        "hasEvCharging": { "type": "boolean" },
+        "isZtlBoundary": { "type": "boolean" },
+        "isPinnedQuickAccess": { "type": "boolean" },
+        "savedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["areaId", "name", "streetName", "latitude", "longitude"]
+    },
+    "FcmDeviceToken": {
+      "title": "FcmDeviceToken",
+      "description": "Registered Android FCM device token and user favorite threshold preferences for push dispatch.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string" },
+        "userId": { "type": "string" },
+        "platform": { "type": "string" },
+        "alertThresholdPercent": { "type": "integer" },
+        "alertsEnabled": { "type": "boolean" },
+        "favoriteAreaIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "userId", "platform", "alertThresholdPercent", "alertsEnabled"]
     }
   },
   "firestore": {
@@ -183,16 +244,30 @@
     },
     "/users/{userId}/favorites/{favId}": {
       "schema": {
+        "$ref": "#/entities/FavoriteParkingSpot"
+      },
+      "description": "User saved favorite parking spots synced with Firestore and FCM threshold monitoring."
+    },
+    "/users/{userId}/fcm_tokens/{tokenId}": {
+      "schema": {
+        "$ref": "#/entities/FcmDeviceToken"
+      },
+      "description": "User FCM push registration tokens and active favorite threshold criteria."
+    },
+    "/users/{userId}/chat_history/{messageId}": {
+      "schema": {
         "type": "object",
         "properties": {
-          "areaId": { "type": "string" },
-          "name": { "type": "string" },
-          "streetName": { "type": "string" },
-          "savedAt": { "type": "string", "format": "date-time" }
+          "id": { "type": "string" },
+          "sender": { "type": "string", "enum": ["user", "model"] },
+          "text": { "type": "string" },
+          "timestamp": { "type": "integer" },
+          "modelUsed": { "type": "string" },
+          "groundingType": { "type": "string" }
         },
-        "required": ["areaId", "name"]
+        "required": ["id", "sender", "text", "timestamp"]
       },
-      "description": "User saved favorite parking spots."
+      "description": "User persistent multi-turn conversation history with Gemini AI Copilot."
     },
     "/leaderboard/{userId}": {
       "schema": {
@@ -201,12 +276,47 @@
           "userId": { "type": "string" },
           "displayName": { "type": "string" },
           "points": { "type": "integer" },
+          "ecoPoints": { "type": "integer" },
+          "lowCongestionChoicesCount": { "type": "integer" },
+          "bikeUsageCount": { "type": "integer" },
+          "publicTransitCount": { "type": "integer" },
           "karmaScore": { "type": "integer" },
           "badgeTitle": { "type": "string" }
         },
         "required": ["userId", "points"]
       },
-      "description": "Global community contribution leaderboard."
+      "description": "Global community and Eco Points leaderboard."
+    },
+    "/parking_historical_trends/{areaId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "areaId": { "type": "string" },
+          "areaName": { "type": "string" },
+          "sampleSizeWeeks": { "type": "integer" },
+          "hourlyRecords": {
+            "type": "array",
+            "description": "24-hour historical average occupancy and vacancy entries"
+          }
+        },
+        "required": ["areaId", "hourlyRecords"]
+      },
+      "description": "Historical hourly parking probability dataset for predictive future time-slot forecasts."
+    },
+    "/micro_areas/{areaId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "streetName": { "type": "string" },
+          "baselineAvailability": { "type": "integer" },
+          "latitude": { "type": "number" },
+          "longitude": { "type": "number" }
+        },
+        "required": ["id", "name", "baselineAvailability"]
+      },
+      "description": "Parking zone availability telemetry read by background notifications and live widgets."
     },
     "/parking_reports/{reportId}": {
       "schema": {
@@ -219,6 +329,71 @@
         "$ref": "#/entities/TrafficIncident"
       },
       "description": "Real-time traffic and street closure emergency alerts for the city. Read-only for authenticated users."
+    },
+    "/parking_hazard_reports/{hazardId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "userId": { "type": "string" },
+          "userEmail": { "type": "string" },
+          "userName": { "type": "string" },
+          "hazardType": { "type": "string", "enum": ["BLOCKED_ACCESS", "TEMPORARY_CONSTRUCTION", "STREET_CLEANING", "ILLEGAL_PARKING_BLOCK", "ZTL_ANOMALY"] },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "streetAddress": { "type": "string" },
+          "latitude": { "type": "number" },
+          "longitude": { "type": "number" },
+          "microAreaId": { "type": "string" },
+          "timestampEpochMs": { "type": "integer" },
+          "status": { "type": "string" }
+        },
+        "required": ["id", "userId", "hazardType", "streetAddress", "latitude", "longitude"]
+      },
+      "description": "Crowdsourced parking hazard reports such as blocked access or temporary construction."
+    },
+    "/parking_tariff_history/{tariffId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "zoneId": { "type": "string" },
+          "zoneName": { "type": "string" },
+          "hourlyRateEur": { "type": "number" },
+          "discount4HoursRateEur": { "type": "number" },
+          "dailyMaxEur": { "type": "number" },
+          "freeStartTime": { "type": "string" },
+          "freeEndTime": { "type": "string" },
+          "freeSundaysAndHolidays": { "type": "boolean" },
+          "evDiscountPercent": { "type": "integer" },
+          "historicalAverageHourEur": { "type": "number" },
+          "peakHourMultiplier": { "type": "number" },
+          "recordedYear": { "type": "integer" },
+          "fineRiskPerOverstayHourEur": { "type": "number" },
+          "notes": { "type": "string" }
+        },
+        "required": ["id", "zoneId", "hourlyRateEur"]
+      },
+      "description": "Historical municipal parking tariffs, zoning rates, and average costs for cost projections."
+    },
+    "/users/{userId}/price_estimates/{estimateId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "areaId": { "type": "string" },
+          "areaName": { "type": "string" },
+          "totalDurationMinutes": { "type": "integer" },
+          "projectedCostEur": { "type": "number" },
+          "effectivePaidHours": { "type": "number" },
+          "appliedHourlyRateEur": { "type": "number" },
+          "historicalAverageCostEur": { "type": "number" },
+          "savingsEur": { "type": "number" },
+          "timestampEpochMs": { "type": "integer" }
+        },
+        "required": ["id", "areaName", "totalDurationMinutes", "projectedCostEur"]
+      },
+      "description": "User saved price estimates and parking cost projections."
     }
   }
 }

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.Badge
 import com.example.data.model.UserProfile
 import com.example.data.model.VehiclePermitType
+import com.example.ui.components.DigitalStatusIconEmblem
 import com.example.ui.theme.AvailAmber
 import com.example.ui.theme.AvailGreen
 import com.example.ui.theme.AvailRed
@@ -263,12 +264,27 @@ fun AccountPrivacyDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = userProfile.levelRank,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = RomanGold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                DigitalStatusIconEmblem(
+                                    level = userProfile.contributorStatus.level,
+                                    sizeDp = 28,
+                                    isPulsing = false
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = userProfile.contributorStatus.level.titleIt,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(userProfile.contributorStatus.badgeColorHex)
+                                    )
+                                    Text(
+                                        text = userProfile.levelRank,
+                                        fontSize = 10.sp,
+                                        color = Color.LightGray
+                                    )
+                                }
+                            }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = AvailGreen.copy(alpha = 0.2f)
@@ -481,7 +497,7 @@ fun AccountPrivacyDialog(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Avvisi su aree preferite (Termini)",
+                                    text = "Avvisi su aree preferite (>50% posti liberi)",
                                     fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

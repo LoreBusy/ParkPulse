@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -81,6 +82,7 @@ import com.example.ui.theme.AvailGreen
 import com.example.ui.theme.AvailRed
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
+import com.example.ui.theme.LocalNightModeActive
 import com.example.ui.theme.RomanGold
 import com.example.ui.theme.TerracottaPrimary
 import com.google.android.gms.maps.model.LatLng
@@ -112,11 +114,13 @@ fun CircularRadarDensityView(
     onSelectArea: (MicroArea) -> Unit,
     onStartNavigation: (MicroArea) -> Unit,
     onOpenMlTrends: (MicroArea) -> Unit,
+    cityName: String = "Zona Corrente",
     modifier: Modifier = Modifier
 ) {
-    // Rome Termini Central Reference if user GPS is not yet acquired
-    val defaultCenter = remember { LatLng(41.8992, 12.5028) }
-    val effectiveCenter = userLocation ?: defaultCenter
+    val fallbackAreaCenter = remember(microAreas) {
+        microAreas.firstOrNull()?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(45.4642, 9.1900)
+    }
+    val effectiveCenter = userLocation ?: fallbackAreaCenter
 
     var selectedRange by remember { mutableStateOf(RadarRangeOption.MEDIUM) }
     var selectedCluster by remember { mutableStateOf<ProjectedParkingCluster?>(null) }
@@ -177,10 +181,20 @@ fun CircularRadarDensityView(
         projectedClusters.map { it.area.baselineAvailability }.average().toInt()
     } else 0
 
+    val isNight = LocalNightModeActive.current
+    val outerBg = if (isNight) Color(0xFF0C0F14) else MaterialTheme.colorScheme.background
+    val headerTextPrimary = if (isNight) Color.White else MaterialTheme.colorScheme.onBackground
+    val headerTextSecondary = if (isNight) Color.Gray else MaterialTheme.colorScheme.onSurfaceVariant
+    val chipUnselectedBg = if (isNight) Color(0xFF1E242E) else MaterialTheme.colorScheme.surfaceVariant
+    val chipUnselectedBorder = if (isNight) Color(0xFF2C3542) else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    val chipUnselectedText = if (isNight) Color.LightGray else MaterialTheme.colorScheme.onSurfaceVariant
+    val statsBarBg = if (isNight) Color(0xFF151A22) else MaterialTheme.colorScheme.surface
+    val statsBarBorder = if (isNight) Color(0xFF242C38) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0C0F14))
+            .background(outerBg)
             .padding(horizontal = 14.dp, vertical = 8.dp)
             .testTag("circular_radar_density_view")
     ) {
@@ -190,7 +204,10 @@ fun CircularRadarDensityView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
                 Box(
                     modifier = Modifier
                         .size(36.dp)
@@ -208,16 +225,16 @@ fun CircularRadarDensityView(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "RADAR DENSITÀ TERMINI",
+                        text = "RADAR PARCHEGGI • ${cityName.uppercase()}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp,
-                        color = Color.White
+                        letterSpacing = 0.8.sp,
+                        color = headerTextPrimary
                     )
                     Text(
-                        text = if (userLocation != null) "Centrato sulla tua posizione GPS" else "Centrato su Piazza dei Cinquecento",
+                        text = if (userLocation != null) "Centrato sulla tua posizione GPS" else "Centrato su $cityName",
                         fontSize = 10.sp,
-                        color = Color.Gray
+                        color = headerTextSecondary
                     )
                 }
             }
@@ -228,21 +245,25 @@ fun CircularRadarDensityView(
                     val isSelected = selectedRange == option
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (isSelected) TerracottaPrimary else Color(0xFF1E242E),
-                        border = BorderStroke(1.dp, if (isSelected) TerracottaPrimary else Color(0xFF2C3542)),
+                        color = if (isSelected) TerracottaPrimary else chipUnselectedBg,
+                        border = BorderStroke(1.dp, if (isSelected) TerracottaPrimary else chipUnselectedBorder),
                         onClick = {
                             selectedRange = option
                             selectedCluster = null
                         },
-                        modifier = Modifier.testTag("radar_range_${option.label}")
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("radar_range_${option.label}")
                     ) {
-                        Text(
-                            text = option.label,
-                            fontSize = 10.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else Color.LightGray,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = option.label,
+                                fontSize = 10.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else chipUnselectedText,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -254,9 +275,9 @@ fun CircularRadarDensityView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF151A22), RoundedCornerShape(10.dp))
-                .border(1.dp, Color(0xFF242C38), RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .background(statsBarBg, RoundedCornerShape(10.dp))
+                .border(1.dp, statsBarBorder, RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -266,7 +287,7 @@ fun CircularRadarDensityView(
                 Text(
                     text = "${projectedClusters.size} cluster nel raggio",
                     fontSize = 11.sp,
-                    color = Color.White,
+                    color = headerTextPrimary,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -277,17 +298,20 @@ fun CircularRadarDensityView(
                 fontWeight = FontWeight.Bold
             )
             Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = if (isSweepEnabled) RomanGold.copy(alpha = 0.2f) else Color.DarkGray.copy(alpha = 0.3f),
-                onClick = { isSweepEnabled = !isSweepEnabled }
+                shape = RoundedCornerShape(6.dp),
+                color = if (isSweepEnabled) RomanGold.copy(alpha = 0.2f) else chipUnselectedBg,
+                onClick = { isSweepEnabled = !isSweepEnabled },
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
             ) {
-                Text(
-                    text = if (isSweepEnabled) "Beam ON" else "Beam OFF",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isSweepEnabled) RomanGold else Color.Gray,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (isSweepEnabled) "Beam ON" else "Beam OFF",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSweepEnabled) RomanGold else headerTextSecondary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
 
@@ -322,9 +346,10 @@ fun CircularRadarDensityView(
                                     closest = cluster
                                 }
                             }
-                            if (closest != null) {
-                                selectedCluster = closest
-                                onSelectArea(closest!!.area)
+                            val tapped = closest
+                            if (tapped != null) {
+                                selectedCluster = tapped
+                                onSelectArea(tapped.area)
                             } else {
                                 selectedCluster = null
                             }
@@ -495,10 +520,16 @@ fun CircularRadarDensityView(
                     AvailabilityLevel.LOW -> AvailRed
                 }
 
+                val cardBg = if (isNight) Color(0xFF171B22) else MaterialTheme.colorScheme.surface
+                val cardBorder = if (isNight) Color(0xFF2C3646) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                val blueBadgeBg = if (isNight) Color(0xFF1A2A3A) else Color(0xFFE0F2FE)
+                val blueBadgeFg = if (isNight) Color(0xFF64B5F6) else Color(0xFF0369A1)
+                val ztlBadgeFg = if (isNight) Color(0xFFFF8A80) else Color(0xFFC62828)
+
                 Card(
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF171B22)),
-                    border = BorderStroke(1.dp, Color(0xFF2C3646)),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, cardBorder),
                     modifier = Modifier.fillMaxWidth().testTag("radar_selected_cluster_card")
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -513,7 +544,7 @@ fun CircularRadarDensityView(
                                         text = area.name,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = headerTextPrimary
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Surface(
@@ -532,18 +563,18 @@ fun CircularRadarDensityView(
                                 Text(
                                     text = "${area.streetName} • a ${cluster.distanceMeters}m (~${(cluster.distanceMeters / 75).coerceAtLeast(1)} min a piedi)",
                                     fontSize = 11.sp,
-                                    color = Color.LightGray
+                                    color = headerTextSecondary
                                 )
                             }
 
                             IconButton(
                                 onClick = { selectedCluster = null },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Chiudi",
-                                    tint = Color.Gray,
+                                    tint = headerTextSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -556,8 +587,8 @@ fun CircularRadarDensityView(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFF1A2A3A)) {
-                                Text(area.blueLineTariff, fontSize = 10.sp, color = Color(0xFF64B5F6), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                            Surface(shape = RoundedCornerShape(4.dp), color = blueBadgeBg) {
+                                Text(area.blueLineTariff, fontSize = 10.sp, color = blueBadgeFg, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                             }
                             if (area.whiteLineSpots > 0) {
                                 Surface(shape = RoundedCornerShape(4.dp), color = AvailGreen.copy(alpha = 0.15f)) {
@@ -566,7 +597,7 @@ fun CircularRadarDensityView(
                             }
                             if (area.isZtlBoundary) {
                                 Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFFD32F2F).copy(alpha = 0.2f)) {
-                                    Text("Varco ZTL", fontSize = 10.sp, color = Color(0xFFFF8A80), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                    Text("Varco ZTL", fontSize = 10.sp, color = ztlBadgeFg, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                                 }
                             }
                             if (cluster.activeSignalsCount > 0) {
@@ -587,7 +618,7 @@ fun CircularRadarDensityView(
                                 onClick = { onStartNavigation(area) },
                                 colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(1.3f).height(38.dp).testTag("radar_naviga_btn")
+                                modifier = Modifier.weight(1.3f).height(48.dp).testTag("radar_naviga_btn")
                             ) {
                                 Icon(Icons.Default.NearMe, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -599,7 +630,7 @@ fun CircularRadarDensityView(
                                 shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(1.dp, RomanGold.copy(alpha = 0.7f)),
                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = RomanGold.copy(alpha = 0.12f)),
-                                modifier = Modifier.weight(1.0f).height(38.dp).testTag("radar_ml_trend_btn")
+                                modifier = Modifier.weight(1.0f).height(48.dp).testTag("radar_ml_trend_btn")
                             ) {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = RomanGold, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))

@@ -91,8 +91,15 @@ class RomanZtlPublicDataProvider : RomanZtlDataProvider {
     private val _liveStatusFeed = MutableStateFlow(computeLiveFeed())
     override val liveStatusFeed: StateFlow<ZtlLiveStatusFeed> = _liveStatusFeed.asStateFlow()
 
+    private var currentCityId: String = "rome"
+
     override fun refreshLiveStatus(calendar: Calendar?): ZtlLiveStatusFeed {
-        val feed = computeLiveFeed(calendar)
+        return refreshLiveStatus(calendar, currentCityId)
+    }
+
+    fun refreshLiveStatus(calendar: Calendar? = null, cityId: String = currentCityId): ZtlLiveStatusFeed {
+        currentCityId = cityId
+        val feed = computeLiveFeed(calendar, cityId)
         _liveStatusFeed.value = feed
         return feed
     }
@@ -102,11 +109,12 @@ class RomanZtlPublicDataProvider : RomanZtlDataProvider {
     }
 
     /**
-     * Computes the real-time operational status for all Roman ZTL zones
-     * based on official Roma Capitale regulations.
+     * Computes the real-time operational status for ZTL zones
+     * in Rome or any configured global city (Milan, Florence, Turin, Bologna, Naples, Paris, London).
      */
     fun computeLiveFeed(
-        customCalendar: Calendar? = null
+        customCalendar: Calendar? = null,
+        cityId: String = "rome"
     ): ZtlLiveStatusFeed {
         val cal = customCalendar ?: Calendar.getInstance(romeTimeZone)
         val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
@@ -116,23 +124,61 @@ class RomanZtlPublicDataProvider : RomanZtlDataProvider {
 
         val zoneStatuses = mutableListOf<ZtlZoneLiveStatus>()
 
-        // 1. ZTL CENTRO STORICO
-        zoneStatuses.add(evaluateCentroStorico(cal, dayOfWeek, timeInMinutes))
+        if (cityId.equals("rome", ignoreCase = true) || cityId.isBlank()) {
+            // 1. ZTL CENTRO STORICO
+            zoneStatuses.add(evaluateCentroStorico(cal, dayOfWeek, timeInMinutes))
 
-        // 2. ZTL TRIDENTE (A1) - Isola Ambientale
-        zoneStatuses.add(evaluateTridenteA1(cal, dayOfWeek, timeInMinutes))
+            // 2. ZTL TRIDENTE (A1) - Isola Ambientale
+            zoneStatuses.add(evaluateTridenteA1(cal, dayOfWeek, timeInMinutes))
 
-        // 3. ZTL TRASTEVERE
-        zoneStatuses.add(evaluateTrastevere(cal, dayOfWeek, timeInMinutes))
+            // 3. ZTL TRASTEVERE
+            zoneStatuses.add(evaluateTrastevere(cal, dayOfWeek, timeInMinutes))
 
-        // 4. ZTL SAN LORENZO
-        zoneStatuses.add(evaluateSanLorenzo(cal, dayOfWeek, timeInMinutes))
+            // 4. ZTL SAN LORENZO
+            zoneStatuses.add(evaluateSanLorenzo(cal, dayOfWeek, timeInMinutes))
 
-        // 5. ZTL TESTACCIO
-        zoneStatuses.add(evaluateTestaccio(cal, dayOfWeek, timeInMinutes))
+            // 5. ZTL TESTACCIO
+            zoneStatuses.add(evaluateTestaccio(cal, dayOfWeek, timeInMinutes))
 
-        // 6. ZTL FASCIA VERDE (VAM Anello Ferroviario)
-        zoneStatuses.add(evaluateFasciaVerde(cal, dayOfWeek, timeInMinutes))
+            // 6. ZTL FASCIA VERDE (VAM Anello Ferroviario)
+            zoneStatuses.add(evaluateFasciaVerde(cal, dayOfWeek, timeInMinutes))
+        } else {
+            // Multi-city ZTL evaluation (Milan Area C, Florence, Turin, Bologna, Naples, Paris, London, etc.)
+            val cityZones = com.example.data.model.ZtlZone.getZtlZonesForCity(cityId)
+            cityZones.forEach { zone ->
+                val isActive = zone.isCurrentlyActive(cal)
+                val status = if (isActive) GateOperationalStatus.ACTIVE_RESTRICTED else GateOperationalStatus.INACTIVE_FREE
+                val gates = zone.gates.map { gate ->
+                    createGateIndicator(
+                        id = "${zone.id}_${gate.name.hashCode()}",
+                        name = gate.name,
+                        street = gate.street,
+                        lat = gate.latitude,
+                        lng = gate.longitude,
+                        isZoneActive = isActive,
+                        activeHours = gate.activeHours
+                    )
+                }
+                zoneStatuses.add(
+                    ZtlZoneLiveStatus(
+                        zoneId = zone.id,
+                        name = zone.name,
+                        description = zone.description,
+                        polygonPoints = zone.polygonPoints,
+                        isActive = isActive,
+                        operationalStatus = status,
+                        activeScheduleText = "${zone.dayActiveSchedule} • ${zone.nightActiveSchedule}",
+                        nextChangeText = if (isActive) "Varco e telecamere in funzione" else "Libero transito consentito",
+                        minutesToNextChange = if (isActive) 120 else 0,
+                        activeGatesCount = if (isActive) gates.size else 0,
+                        totalGatesCount = gates.size,
+                        gates = gates,
+                        publicDataSource = "Open Data Mobilità Urbana • ${cityId.replaceFirstChar { it.uppercase() }}",
+                        fineNotice = zone.fineInfo
+                    )
+                )
+            }
+        }
 
         val totalActive = zoneStatuses.count { it.isActive }
         val totalActiveGates = zoneStatuses.sumOf { it.activeGatesCount }
@@ -141,12 +187,18 @@ class RomanZtlPublicDataProvider : RomanZtlDataProvider {
             timeZone = romeTimeZone
         }
 
+        val sourceUrl = if (cityId.equals("rome", ignoreCase = true)) {
+            "https://romamobilita.it/it/tecnologie/opendata"
+        } else {
+            "https://opendata.smartmobility.eu"
+        }
+
         return ZtlLiveStatusFeed(
             zones = zoneStatuses,
             totalActiveZones = totalActive,
             totalActiveGates = totalActiveGates,
             lastSyncFormatted = timeFormatter.format(cal.time),
-            dataSourceUrl = "https://romamobilita.it/it/tecnologie/opendata",
+            dataSourceUrl = sourceUrl,
             isPublicFeedOnline = true
         )
     }

@@ -53,4 +53,14 @@
     <string name="language_selection">Language</string>
     <string name="lang_english">English (US)</string>
     <string name="lang_italian">Italiano (IT)</string>
+
+    <!-- Home Screen Widget -->
+    <string name="widget_favorite_parking_name">Live Favorite Parking</string>
+    <string name="widget_favorite_parking_description">Shows real-time available parking spots near your favorite parking area and ZTL status.</string>
+
+    <!-- Share Parking Spot & Deep Link -->
+    <string name="share_spot_action">Share spot</string>
+    <string name="share_spot_chooser_title">Share parking availability</string>
+    <string name="share_spot_deep_link_banner_title">Shared parking spot opened</string>
+    <string name="share_spot_navigate_action">Navigate</string>
 </resources>

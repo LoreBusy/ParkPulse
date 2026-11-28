@@ -114,6 +114,18 @@ object GlobalCityProvider {
         )
     )
 
+    val GLOBAL_GPS_DEFAULT_CITY = CityRegion(
+        id = "gps_live",
+        name = "La tua Zona",
+        country = "GPS Live",
+        center = LatLng(0.0, 0.0),
+        defaultZoom = 14.5f,
+        currencySymbol = "€",
+        defaultHourlyTariff = "€1,50/h",
+        isZtlActiveCity = false,
+        ztlName = ""
+    )
+
     fun searchCities(query: String): List<CityRegion> {
         if (query.isBlank()) return GLOBAL_PRESET_CITIES
         val q = query.trim().lowercase()
@@ -128,20 +140,59 @@ object GlobalCityProvider {
         } ?: GLOBAL_PRESET_CITIES.first()
     }
 
+    fun createCityFromCoordinates(
+        location: LatLng,
+        cityName: String,
+        countryName: String = "",
+        countryCode: String = ""
+    ): CityRegion {
+        val cleanName = cityName.ifBlank { "La tua Zona" }
+        val nearZones = (com.example.data.model.ZtlZone.getZtlZonesNear(location, maxDistanceKm = 25.0) +
+            com.example.data.model.ZtlZone.getZtlZonesForCity(cleanName.lowercase().trim())).distinctBy { it.id }
+        val ztlMatch = nearZones.firstOrNull {
+            it.isPointInside(location) || it.distanceToZoneMeters(location) < 8_000.0
+        }
+
+        val (currency, hourly) = inferCurrencyForLocation(countryName, countryCode)
+
+        return CityRegion(
+            id = "loc_${cleanName.lowercase().trim().replace(Regex("[^a-z0-9]+"), "_")}",
+            name = cleanName,
+            country = countryName.ifBlank { "Locale" },
+            center = location,
+            defaultZoom = 15.2f,
+            currencySymbol = currency,
+            defaultHourlyTariff = hourly,
+            isZtlActiveCity = ztlMatch != null,
+            ztlName = ztlMatch?.name ?: ""
+        )
+    }
+
+    private fun inferCurrencyForLocation(countryName: String, countryCode: String): Pair<String, String> {
+        val c = "$countryName $countryCode".lowercase()
+        return when {
+            c.contains("united kingdom") || c.contains("gb") || c.contains("uk") -> "£" to "£2.50/h"
+            c.contains("united states") || c.contains("usa") || c.contains("us") ||
+                c.contains("canada") || c.contains("australia") -> "$" to "$3.00/h"
+            c.contains("japan") || c.contains("jp") -> "¥" to "¥350/h"
+            c.contains("switzerland") || c.contains("svizzera") || c.contains("ch") -> "CHF" to "CHF 2.00/h"
+            else -> "€" to "€1,20/h"
+        }
+    }
+
     fun generateRegionalParkingData(city: CityRegion): List<MicroArea> {
         val lat = city.center.latitude
         val lng = city.center.longitude
-        val tariff = city.defaultHourlyTariff
 
         return when (city.id) {
             "rome" -> getRomeParkingAreas()
             "milan" -> listOf(
-                createSpot("mi_centrale", "Stazione Centrale (Piazza Duca d'Aosta)", "Piazza Duca d'Aosta", lat + 0.0210, lng + 0.0100, 28, "€2,50/h", 0, true, "Fuori Area C"),
-                createSpot("mi_buenos_aires", "Corso Buenos Aires Shopping", "Corso Buenos Aires", lat + 0.0180, lng + 0.0160, 42, "€2,00/h", 2, false, "Fuori Area C"),
-                createSpot("mi_duomo_san_babila", "Duomo - San Babila", "Corso Vittorio Emanuele II", lat - 0.0010, lng + 0.0030, 18, "€3,00/h", 0, true, "Area C Attiva"),
+                createSpot("mi_centrale", "Stazione Centrale (Piazza Duca d'Aosta)", "Piazza Duca d'Aosta", lat + 0.0210, lng + 0.0100, 28, "€2,50/h", 0, true, "Fuori ZTL"),
+                createSpot("mi_buenos_aires", "Corso Buenos Aires Shopping", "Corso Buenos Aires", lat + 0.0180, lng + 0.0160, 42, "€2,00/h", 2, false, "Fuori ZTL"),
+                createSpot("mi_duomo_san_babila", "Duomo - San Babila", "Corso Vittorio Emanuele II", lat - 0.0010, lng + 0.0030, 18, "€3,00/h", 0, true, "ZTL Area C Attiva"),
                 createSpot("mi_porta_garibaldi", "Porta Garibaldi - Isola", "Piazza XXV Aprile", lat + 0.0170, lng - 0.0030, 55, "€2,00/h", 4, true, "Limite Area C"),
-                createSpot("mi_navigli", "Darsena & Navigli", "Viale Gorizia", lat - 0.0160, lng - 0.0120, 32, "€2,00/h", 1, false, "Fuori Area C"),
-                createSpot("mi_porta_romana", "Porta Romana Terme", "Corso di Porta Romana", lat - 0.0120, lng + 0.0090, 60, "€1,50/h", 5, true, "Fuori Area C")
+                createSpot("mi_navigli", "Darsena & Navigli", "Viale Gorizia", lat - 0.0160, lng - 0.0120, 32, "€2,00/h", 1, false, "Fuori ZTL"),
+                createSpot("mi_porta_romana", "Porta Romana Terme", "Corso di Porta Romana", lat - 0.0120, lng + 0.0090, 60, "€1,50/h", 5, true, "Fuori ZTL")
             )
             "florence" -> listOf(
                 createSpot("fi_smn", "Firenze Santa Maria Novella", "Piazza della Stazione", lat + 0.0040, lng - 0.0070, 35, "€2,50/h", 0, true, "Fuori ZTL"),
@@ -150,24 +201,24 @@ object GlobalCityProvider {
                 createSpot("fi_porta_romana", "Porta Romana Oltrarno", "Piazzale di Porta Romana", lat - 0.0150, lng - 0.0120, 52, "€1,50/h", 6, false, "Fuori ZTL")
             )
             "paris" -> listOf(
-                createSpot("pa_nord", "Gare du Nord Hub", "Rue de Dunkerque", lat + 0.0230, lng + 0.0060, 30, "€3,50/h", 0, true, "Paris 10e"),
+                createSpot("pa_nord", "Gare du Nord Hub", "Rue de Dunkerque", lat + 0.0230, lng + 0.0060, 30, "€3,50/h", 0, true, "Fuori ZTL"),
                 createSpot("pa_chatelet", "Châtelet - Les Halles", "Rue Berger", lat + 0.0050, lng - 0.0050, 22, "€4,00/h", 0, true, "ZTL Paris Centre"),
-                createSpot("pa_bastille", "Place de la Bastille", "Boulevard Beaumarchais", lat + 0.0010, lng + 0.0210, 45, "€3,00/h", 2, true, "Paris 11e"),
-                createSpot("pa_montparnasse", "Gare Montparnasse", "Avenue du Maine", lat - 0.0160, lng - 0.0310, 50, "€3,20/h", 3, true, "Paris 14e"),
-                createSpot("pa_republique", "Place de la République", "Avenue de la République", lat + 0.0110, lng + 0.0160, 38, "€3,00/h", 1, false, "Paris 11e")
+                createSpot("pa_bastille", "Place de la Bastille", "Boulevard Beaumarchais", lat + 0.0010, lng + 0.0210, 45, "€3,00/h", 2, true, "Fuori ZTL"),
+                createSpot("pa_montparnasse", "Gare Montparnasse", "Avenue du Maine", lat - 0.0160, lng - 0.0310, 50, "€3,20/h", 3, true, "Fuori ZTL"),
+                createSpot("pa_republique", "Place de la République", "Avenue de la République", lat + 0.0110, lng + 0.0160, 38, "€3,00/h", 1, false, "Fuori ZTL")
             )
             "london" -> listOf(
-                createSpot("lo_kings_cross", "King's Cross & St Pancras", "Euston Road", lat + 0.0230, lng - 0.0020, 25, "£4.00/h", 0, true, "Congestion Charge Active"),
-                createSpot("lo_euston", "Euston Square Parking", "Melton Street", lat + 0.0210, lng - 0.0090, 40, "£3.50/h", 0, true, "Congestion Charge Active"),
-                createSpot("lo_liverpool_st", "Liverpool Street & Shoreditch", "Bishopsgate", lat + 0.0110, lng + 0.0480, 32, "£4.50/h", 0, true, "City of London"),
-                createSpot("lo_waterloo", "Waterloo South Bank", "York Road", lat - 0.0040, lng - 0.0080, 48, "£3.50/h", 1, true, "Lambeth Hub"),
-                createSpot("lo_paddington", "Paddington Station Hub", "Praed Street", lat + 0.0110, lng - 0.0520, 55, "£3.00/h", 2, true, "Westminster")
+                createSpot("lo_kings_cross", "King's Cross & St Pancras", "Euston Road", lat + 0.0230, lng - 0.0020, 25, "£4.00/h", 0, true, "ULEZ Active"),
+                createSpot("lo_euston", "Euston Square Parking", "Melton Street", lat + 0.0210, lng - 0.0090, 40, "£3.50/h", 0, true, "ULEZ Active"),
+                createSpot("lo_liverpool_st", "Liverpool Street & Shoreditch", "Bishopsgate", lat + 0.0110, lng + 0.0480, 32, "£4.50/h", 0, true, "ZTL Congestion Zone"),
+                createSpot("lo_waterloo", "Waterloo South Bank", "York Road", lat - 0.0040, lng - 0.0080, 48, "£3.50/h", 1, true, "Fuori ZTL"),
+                createSpot("lo_paddington", "Paddington Station Hub", "Praed Street", lat + 0.0110, lng - 0.0520, 55, "£3.00/h", 2, true, "Fuori ZTL")
             )
             "new_york" -> listOf(
                 createSpot("ny_midtown", "Midtown Manhattan Central", "8th Avenue & W 34th St", lat + 0.0380, lng - 0.0120, 15, "$6.00/h", 0, true, "Manhattan Zone"),
                 createSpot("ny_grand_central", "Grand Central Terminal Area", "Lexington Ave & E 42nd St", lat + 0.0410, lng - 0.0040, 20, "$7.00/h", 0, true, "Manhattan Zone"),
-                createSpot("ny_brooklyn_heights", "Brooklyn Downtown Hub", "Cadman Plaza West", lat - 0.0150, lng + 0.0150, 48, "$3.50/h", 3, true, "Downtown Brooklyn"),
-                createSpot("ny_long_island_city", "LIC Queens Plaza", "Queens Plaza South", lat + 0.0400, lng + 0.0500, 62, "$2.50/h", 6, true, "Queens Hub")
+                createSpot("ny_brooklyn_heights", "Brooklyn Downtown Hub", "Cadman Plaza West", lat - 0.0150, lng + 0.0150, 48, "$3.50/h", 3, true, "Fuori ZTL"),
+                createSpot("ny_long_island_city", "LIC Queens Plaza", "Queens Plaza South", lat + 0.0400, lng + 0.0500, 62, "$2.50/h", 6, true, "Fuori ZTL")
             )
             else -> generateGenericCitySpots(city)
         }
@@ -177,13 +228,28 @@ object GlobalCityProvider {
         val lat = city.center.latitude
         val lng = city.center.longitude
         val t = city.defaultHourlyTariff
+        val nearZones = com.example.data.model.ZtlZone.getZtlZonesNear(city.center, maxDistanceKm = 25.0)
+
+        fun ztlLabelFor(pLat: Double, pLng: Double): String {
+            val pt = LatLng(pLat, pLng)
+            val hit = nearZones.firstOrNull { it.isPointInside(pt) }
+            return hit?.name ?: "Fuori ZTL"
+        }
+
+        val cLat1 = lat + 0.0022; val cLng1 = lng + 0.0016
+        val cLat2 = lat - 0.0024; val cLng2 = lng + 0.0028
+        val cLat3 = lat + 0.0035; val cLng3 = lng - 0.0024
+        val cLat4 = lat - 0.0038; val cLng4 = lng - 0.0018
+        val cLat5 = lat + 0.0010; val cLng5 = lng + 0.0045
+        val cLat6 = lat - 0.0050; val cLng6 = lng + 0.0012
 
         return listOf(
-            createSpot("${city.id}_central", "${city.name} Central Hub", "Central Station Ave", lat + 0.0030, lng + 0.0020, 35, t, 1, true, "City Center"),
-            createSpot("${city.id}_north", "${city.name} North Plaza", "North Boulevard", lat + 0.0120, lng + 0.0080, 58, t, 4, true, "North District"),
-            createSpot("${city.id}_east", "${city.name} East Park & Ride", "East Avenue", lat - 0.0040, lng + 0.0160, 72, t, 8, true, "Suburban Hub"),
-            createSpot("${city.id}_west", "${city.name} West Promenade", "West Gate Road", lat - 0.0080, lng - 0.0110, 40, t, 2, false, "Commercial District"),
-            createSpot("${city.id}_south", "${city.name} South Station", "South Main Street", lat - 0.0140, lng + 0.0040, 64, t, 5, true, "South Terminal")
+            createSpot("${city.id}_central", "${city.name} Centro / Piazza Principale", "Area Centrale ${city.name}", cLat1, cLng1, 42, t, 2, true, ztlLabelFor(cLat1, cLng1)),
+            createSpot("${city.id}_north", "${city.name} Parcheggio Nord & Stalli Liberi", "Settore Nord ${city.name}", cLat2, cLng2, 74, "Gratuito (Strisce Bianche)", 10, false, ztlLabelFor(cLat2, cLng2)),
+            createSpot("${city.id}_ev_hub", "${city.name} Hub Ricarica EV & Sosta", "Corsia Elettrica ${city.name}", cLat3, cLng3, 81, t, 3, true, ztlLabelFor(cLat3, cLng3)),
+            createSpot("${city.id}_garage", "${city.name} Multipiano / Autorimessa", "Via Centrale ${city.name}", cLat4, cLng4, 65, t, 0, true, ztlLabelFor(cLat4, cLng4), isGarage = true),
+            createSpot("${city.id}_park_ride", "${city.name} Scambio & Strisce Bianche Est", "Viale Est ${city.name}", cLat5, cLng5, 78, "Gratuito (Sosta Libera)", 14, false, ztlLabelFor(cLat5, cLng5)),
+            createSpot("${city.id}_south", "${city.name} Zona Commerciale Sud", "Corso Sud ${city.name}", cLat6, cLng6, 56, t, 4, true, ztlLabelFor(cLat6, cLng6))
         )
     }
 
@@ -197,7 +263,8 @@ object GlobalCityProvider {
         tariff: String,
         whiteSpots: Int,
         ev: Boolean,
-        ztl: String
+        ztl: String,
+        isGarage: Boolean = false
     ): MicroArea {
         return MicroArea(
             id = id,
@@ -219,7 +286,8 @@ object GlobalCityProvider {
             allowsLongStay = true,
             isEveningFree = true,
             availabilityNextHour = avail - 4,
-            availabilityAfter6Pm = avail + 15
+            availabilityAfter6Pm = avail + 15,
+            isPrivateGarage = isGarage
         )
     }
 

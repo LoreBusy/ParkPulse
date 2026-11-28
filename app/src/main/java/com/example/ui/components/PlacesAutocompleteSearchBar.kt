@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.ParkingTypeCategory
 import com.example.data.model.PlacePrediction
 import com.example.ui.theme.DarkSurfaceVariant
+import com.example.ui.theme.LocalNightModeActive
 import com.example.ui.theme.RomanGold
 import com.example.ui.theme.TerracottaPrimary
 
@@ -79,6 +81,17 @@ fun PlacesAutocompleteSearchBar(
 ) {
     val focusManager = LocalFocusManager.current
     val isItalian = currentLanguage == "it"
+    val isNight = LocalNightModeActive.current
+    val barBg = if (isNight) Color(0xFF1B222C) else MaterialTheme.colorScheme.surface
+    val barBorder = if (isNight) Color(0xFF2E3B4D) else MaterialTheme.colorScheme.outlineVariant
+    val dropdownBg = if (isNight) Color(0xFF141A22) else MaterialTheme.colorScheme.surface
+    val dropdownBorder = if (isNight) Color(0xFF2C394A) else MaterialTheme.colorScheme.outlineVariant
+    val primaryText = if (isNight) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryText = if (isNight) Color.LightGray else MaterialTheme.colorScheme.onSurfaceVariant
+    val placeholderText = if (isNight) Color.Gray else MaterialTheme.colorScheme.onSurfaceVariant
+    val goldAccent = if (isNight) RomanGold else Color(0xFFB45309)
+    val chipUnselectedBg = if (isNight) Color(0xFF161C24).copy(alpha = 0.9f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    val chipUnselectedBorder = if (isNight) Color(0xFF2F3B4A) else MaterialTheme.colorScheme.outlineVariant
 
     Column(
         modifier = modifier
@@ -89,21 +102,21 @@ fun PlacesAutocompleteSearchBar(
         // Floating Search Input Bar
         Card(
             shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1B222C)),
-            border = BorderStroke(1.dp, Color(0xFF2E3B4D)),
+            colors = CardDefaults.cardColors(containerColor = barBg),
+            border = BorderStroke(1.dp, barBorder),
             elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = "Search",
-                    tint = RomanGold,
+                    tint = goldAccent,
                     modifier = Modifier.size(20.dp)
                 )
 
@@ -113,7 +126,7 @@ fun PlacesAutocompleteSearchBar(
                     if (query.isEmpty()) {
                         Text(
                             text = if (isItalian) "Dove vuoi andare?" else "Where do you want to go?",
-                            color = Color.Gray,
+                            color = placeholderText,
                             fontSize = 13.sp
                         )
                     }
@@ -123,7 +136,7 @@ fun PlacesAutocompleteSearchBar(
                         onValueChange = onQueryChange,
                         singleLine = true,
                         textStyle = TextStyle(
-                            color = Color.White,
+                            color = primaryText,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         ),
@@ -146,28 +159,27 @@ fun PlacesAutocompleteSearchBar(
                 } else if (query.isNotEmpty()) {
                     IconButton(
                         onClick = { onQueryChange("") },
-                        modifier = Modifier.size(24.dp).testTag("clear_search_btn")
+                        modifier = Modifier.size(48.dp).testTag("clear_search_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Clear,
                             contentDescription = "Clear",
-                            tint = Color.LightGray,
-                            modifier = Modifier.size(16.dp)
+                            tint = secondaryText,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
                 }
 
                 // Current GPS Location Target Icon
                 IconButton(
                     onClick = onUseCurrentLocation,
-                    modifier = Modifier.size(28.dp).testTag("search_gps_btn")
+                    modifier = Modifier.size(48.dp).testTag("search_gps_btn")
                 ) {
                     Icon(
                         imageVector = Icons.Default.MyLocation,
                         contentDescription = "Use GPS Location",
-                        tint = RomanGold,
-                        modifier = Modifier.size(18.dp)
+                        tint = goldAccent,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -181,8 +193,8 @@ fun PlacesAutocompleteSearchBar(
         ) {
             Card(
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF141A22)),
-                border = BorderStroke(1.dp, Color(0xFF2C394A)),
+                colors = CardDefaults.cardColors(containerColor = dropdownBg),
+                border = BorderStroke(1.dp, dropdownBorder),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -195,6 +207,7 @@ fun PlacesAutocompleteSearchBar(
                         .height((predictions.size * 56).coerceAtMost(220).dp)
                 ) {
                     items(predictions, key = { it.placeId }) { pred ->
+                        val zoneAccent = if (isNight) com.example.ui.theme.BrandNeonCyan else Color(0xFF0369A1)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -207,14 +220,14 @@ fun PlacesAutocompleteSearchBar(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (pred.isCity) RomanGold.copy(alpha = 0.2f) else TerracottaPrimary.copy(alpha = 0.2f),
+                                color = if (pred.isCity) goldAccent.copy(alpha = 0.2f) else TerracottaPrimary.copy(alpha = 0.2f),
                                 modifier = Modifier.size(32.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = if (pred.isCity) Icons.Default.LocationCity else Icons.Default.Place,
                                         contentDescription = null,
-                                        tint = if (pred.isCity) RomanGold else TerracottaPrimary,
+                                        tint = if (pred.isCity) goldAccent else TerracottaPrimary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -223,16 +236,54 @@ fun PlacesAutocompleteSearchBar(
                             Spacer(modifier = Modifier.width(10.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = pred.primaryText,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = pred.primaryText,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primaryText
+                                    )
+                                    if (pred.distanceKm != null) {
+                                        Text(
+                                            text = if (pred.distanceKm < 1.0) "${(pred.distanceKm * 1000).toInt()} m" else String.format(java.util.Locale.US, "%.1f km", pred.distanceKm),
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = zoneAccent
+                                        )
+                                    }
+                                }
+                                val zoneText = pred.resolvedZoneLabel
+                                if (zoneText.isNotBlank() || pred.isAmbiguousDuplicate) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (pred.isAmbiguousDuplicate) {
+                                            Text(
+                                                text = "Omonimo •",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = goldAccent
+                                            )
+                                        }
+                                        if (zoneText.isNotBlank()) {
+                                            Text(
+                                                text = zoneText,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = zoneAccent,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = pred.secondaryText,
                                     fontSize = 10.sp,
-                                    color = Color.LightGray,
+                                    color = secondaryText,
                                     maxLines = 1
                                 )
                             }
@@ -262,23 +313,24 @@ fun PlacesAutocompleteSearchBar(
 
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = if (isSelected) TerracottaPrimary else Color(0xFF161C24).copy(alpha = 0.9f),
+                    color = if (isSelected) TerracottaPrimary else chipUnselectedBg,
                     border = BorderStroke(
                         1.dp,
-                        if (isSelected) TerracottaPrimary else Color(0xFF2F3B4A)
+                        if (isSelected) TerracottaPrimary else chipUnselectedBorder
                     ),
                     modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
                         .clickable { onSelectCategory(category) }
                         .testTag("filter_chip_${category.name}")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = if (isSelected) Color.White else RomanGold,
+                            tint = if (isSelected) Color.White else goldAccent,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
@@ -286,7 +338,7 @@ fun PlacesAutocompleteSearchBar(
                             text = label,
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else Color.LightGray
+                            color = if (isSelected) Color.White else secondaryText
                         )
                     }
                 }

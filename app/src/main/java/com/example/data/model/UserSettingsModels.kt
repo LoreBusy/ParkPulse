@@ -33,7 +33,12 @@ data class UserSettings(
     val distanceUnit: DistanceUnit = DistanceUnit.METRIC,
     val currencyFormat: CurrencyFormat = CurrencyFormat.EUR,
     val language: String = "it",
-    val hasCompletedOnboarding: Boolean = false
+    val hasCompletedOnboarding: Boolean = false,
+    val notifyZtlBreach: Boolean = true,
+    val notifyStreetCleaning: Boolean = true,
+    val notifyDepartureAlerts: Boolean = true,
+    val showParkingNearMeOverlay: Boolean = true,
+    val adaptiveGpsBatterySaverEnabled: Boolean = true
 ) {
     val languageCode: String get() = language
 
@@ -71,15 +76,19 @@ data class LeaderboardEntry(
     val rank: Int = 1,
     val badgeTitle: String = "Top Driver",
     val signalsShared: Int = 0,
-    val isCurrentUser: Boolean = false
+    val isCurrentUser: Boolean = false,
+    val ecoPoints: Int = 0,
+    val lowCongestionChoicesCount: Int = 0,
+    val bikeUsageCount: Int = 0,
+    val publicTransitCount: Int = 0
 ) {
     companion object {
         val DEFAULT_COMMUNITY_LEADERBOARD = listOf(
-            LeaderboardEntry("u1", "Marco RomaDriver", 980, 98, 1, "Senatore della Mobilità", 42),
-            LeaderboardEntry("u2", "Elena TerminiFast", 840, 95, 2, "Tribuno di Roma", 35),
-            LeaderboardEntry("u3", "Giulia Esquilino", 720, 92, 3, "Centurione della Sosta", 28),
-            LeaderboardEntry("u4", "Alex MetroPark", 590, 88, 4, "Legionario Urbano", 19),
-            LeaderboardEntry("u5", "Davide EV", 460, 85, 5, "Pioniere Ricarica", 14)
+            LeaderboardEntry("u1", "Marco DrivePro", 980, 98, 1, "Master della Mobilità", 42, false, 340, 6, 3, 2),
+            LeaderboardEntry("u2", "Elena FastPark", 840, 95, 2, "Pilota Élite", 35, false, 295, 5, 2, 3),
+            LeaderboardEntry("u3", "Giulia EcoRoute", 720, 92, 3, "Guida Esperta", 28, false, 410, 4, 5, 3),
+            LeaderboardEntry("u4", "Alex MetroPark", 590, 88, 4, "Navigatore Urbano", 19, false, 215, 3, 1, 3),
+            LeaderboardEntry("u5", "Davide EV", 460, 85, 5, "Pioniere Ricarica", 14, false, 180, 4, 1, 1)
         )
     }
 }
@@ -90,8 +99,17 @@ data class PlacePrediction(
     val secondaryText: String,
     val latitude: Double,
     val longitude: Double,
-    val isCity: Boolean = false
+    val isCity: Boolean = false,
+    val zoneLabel: String = "",
+    val isAmbiguousDuplicate: Boolean = false,
+    val distanceKm: Double? = null,
+    val matchScore: Int = 0,
+    val matchedTokens: List<String> = emptyList()
 ) {
     val mainText: String get() = primaryText
     val description: String get() = if (secondaryText.isNotBlank()) "$primaryText, $secondaryText" else primaryText
+    val resolvedZoneLabel: String
+        get() = zoneLabel.ifBlank {
+            secondaryText.split("•", ",").firstOrNull()?.trim().orEmpty()
+        }
 }

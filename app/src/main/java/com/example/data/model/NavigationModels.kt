@@ -11,6 +11,13 @@ enum class ManeuverType(val label: String) {
     SLIGHT_LEFT("Tieni la sinistra"),
     ROUNDABOUT("Entra nella rotatoria"),
     AVOID_ZTL_DETOUR("Deviazione Anti-Varco ZTL"),
+    HIGHWAY_MERGE("Immettiti sulla strada principale"),
+    BIKE_LANE("Percorri la pista ciclabile"),
+    WALK_CROSSWALK("Attraversa / Marciapiede pedonale"),
+    BOARD_TRAIN("Sali sul Treno / Metro"),
+    BOARD_BUS("Sali sul Bus / Tram"),
+    TRANSFER_TRANSIT("Cambio linea / Coincidenza"),
+    ALIGHT_TRANSIT("Scendi alla fermata"),
     ARRIVE_DESTINATION("Sei arrivato a destinazione")
 }
 
@@ -26,7 +33,10 @@ data class NavigationStep(
     val nearbyZtlGateWarning: ZtlGate? = null,
     val isAntiZtlSafeManeuver: Boolean = false,
     val roadSpeedLimitKmh: Int = 50,
-    val roadHazardNote: String? = null
+    val roadHazardNote: String? = null,
+    val travelMode: NavigationTravelMode = NavigationTravelMode.DRIVE,
+    val transitLeg: TransitLineInfo? = null,
+    val elevationMeters: Int = 0
 )
 
 data class ActiveNavigationSession(
@@ -53,7 +63,19 @@ data class ActiveNavigationSession(
     val ztlCameraCountdownMeters: Int? = null,
     val destinationParkingProbability: Int = 85,
     val liveFreeSpotNearbyAlert: DepartureSignal? = null,
-    val isArrived: Boolean = false
+    val isArrived: Boolean = false,
+    val fuelReport: com.example.util.FuelEfficiencyReport? = null,
+    val travelMode: NavigationTravelMode = NavigationTravelMode.DRIVE,
+    val transitLegs: List<TransitLineInfo> = emptyList(),
+    val roadInfo: RoadRouteInfo? = null,
+    val ecoMetrics: CyclingWalkMetrics? = null,
+    val dataSourceLabel: String = "Smart Navigator",
+    val currentBearingDegrees: Float = 0f,
+    val isFollowCameraEnabled: Boolean = true,
+    val isOffRoute: Boolean = false,
+    val gpsAccuracyMeters: Float? = null,
+    val liveRadarWarning: com.example.data.provider.SpeedCameraWarning? = null,
+    val nearbyWazeAlertsCount: Int = 0
 ) {
     val currentStep: NavigationStep?
         get() = steps.getOrNull(currentStepIndex)

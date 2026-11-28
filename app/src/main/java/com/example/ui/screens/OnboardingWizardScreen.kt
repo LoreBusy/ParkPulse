@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,7 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
+import com.example.ui.theme.LocalNightModeActive
 import com.example.ui.theme.RomanGold
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TerracottaPrimary
 import kotlinx.coroutines.launch
 
@@ -78,8 +85,8 @@ fun OnboardingWizardScreen(
         OnboardingStep(
             titleIt = "Parcheggi Smart nel Mondo",
             titleEn = "Global Smart Parking",
-            descriptionIt = "Mappa termica dinamica in tempo reale. Trova stalli liberi a Roma, Milano, Parigi, Londra, New York e in tutto il mondo.",
-            descriptionEn = "Dynamic real-time density heatmap. Find available spots in Rome, Milan, Paris, London, New York and worldwide.",
+            descriptionIt = "Mappa termica dinamica in tempo reale. Trova stalli liberi e varchi ZTL in qualsiasi città, quartiere o piccolo comune nel mondo.",
+            descriptionEn = "Dynamic real-time density heatmap. Find available spots and LEZ zones in any city, town, or neighborhood worldwide.",
             icon = Icons.Default.Public,
             accentColor = TerracottaPrimary,
             tag = "step_global_map"
@@ -115,24 +122,26 @@ fun OnboardingWizardScreen(
 
     val pagerState = rememberPagerState(pageCount = { steps.size })
 
+    val isNight = LocalNightModeActive.current
+    val bgColors = if (isNight) {
+        listOf(Color(0xFF090D16), Color(0xFF131C2E), Color(0xFF0A0F1A))
+    } else {
+        listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.surface)
+    }
+    val onBgPrimary = MaterialTheme.colorScheme.onBackground
+    val onBgSecondary = MaterialTheme.colorScheme.onSurfaceVariant
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF0C1015),
-                        Color(0xFF131821),
-                        Color(0xFF0A0D12)
-                    )
-                )
-            )
+            .background(Brush.verticalGradient(colors = bgColors))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("onboarding_wizard_container")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -140,33 +149,36 @@ fun OnboardingWizardScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 24.dp),
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = TerracottaPrimary.copy(alpha = 0.2f),
+                    shape = RoundedCornerShape(10.dp),
+                    color = TerracottaPrimary.copy(alpha = 0.16f),
                     border = BorderStroke(1.dp, TerracottaPrimary.copy(alpha = 0.5f))
                 ) {
                     Text(
                         text = "ParkPulse",
-                        fontSize = 12.sp,
+                        fontFamily = SpaceGroteskFontFamily,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        color = onBgPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
 
                 TextButton(
                     onClick = onFinish,
-                    modifier = Modifier.testTag("skip_onboarding_btn")
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("skip_onboarding_btn")
                 ) {
                     Text(
                         text = if (isItalian) "Salta" else "Skip",
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.LightGray
+                        color = onBgSecondary
                     )
                 }
             }
@@ -208,9 +220,10 @@ fun OnboardingWizardScreen(
 
                     Text(
                         text = if (isItalian) step.titleIt else step.titleEn,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
+                        fontFamily = SpaceGroteskFontFamily,
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = onBgPrimary,
                         textAlign = TextAlign.Center
                     )
 
@@ -218,9 +231,9 @@ fun OnboardingWizardScreen(
 
                     Text(
                         text = if (isItalian) step.descriptionIt else step.descriptionEn,
-                        fontSize = 14.sp,
+                        fontSize = 14.5.sp,
                         lineHeight = 22.sp,
-                        color = Color.LightGray.copy(alpha = 0.85f),
+                        color = onBgSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
@@ -246,7 +259,7 @@ fun OnboardingWizardScreen(
                             modifier = Modifier
                                 .size(if (isSelected) 24.dp else 8.dp, 8.dp)
                                 .background(
-                                    color = if (isSelected) TerracottaPrimary else Color(0xFF2E3846),
+                                    color = if (isSelected) TerracottaPrimary else MaterialTheme.colorScheme.outlineVariant,
                                     shape = RoundedCornerShape(4.dp)
                                 )
                         )
@@ -259,7 +272,7 @@ fun OnboardingWizardScreen(
                 if (isLastPage) {
                     Button(
                         onClick = onFinish,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -268,6 +281,7 @@ fun OnboardingWizardScreen(
                     ) {
                         Text(
                             text = if (isItalian) "Inizia ad Esplorare" else "Get Started",
+                            fontFamily = SpaceGroteskFontFamily,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -293,16 +307,17 @@ fun OnboardingWizardScreen(
                                         pagerState.animateScrollToPage(pagerState.currentPage - 1)
                                     }
                                 },
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, Color(0xFF333E4D)),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier
                                     .height(48.dp)
                                     .testTag("onboarding_prev_btn")
                             ) {
                                 Text(
                                     text = if (isItalian) "Indietro" else "Back",
-                                    color = Color.LightGray,
-                                    fontSize = 13.sp
+                                    color = onBgSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         } else {

@@ -11,6 +11,41 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && !id.matches('.*/.*');
+    }
+
+    function isValidFavoriteSpot(favId) {
+      let data = request.resource.data;
+      return isValidId(favId)
+        && data.areaId == favId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.streetName is string && data.streetName.size() <= 200
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && (!('tariff' in data) || (data.tariff is string && data.tariff.size() <= 80))
+        && (!('baselineAvailability' in data) || (data.baselineAvailability is int && data.baselineAvailability >= 0 && data.baselineAvailability <= 100))
+        && (!('alertThresholdPercent' in data) || (data.alertThresholdPercent is int && data.alertThresholdPercent >= 20 && data.alertThresholdPercent <= 95))
+        && (!('alertsEnabled' in data) || data.alertsEnabled is bool)
+        && (!('hasEvCharging' in data) || data.hasEvCharging is bool)
+        && (!('isZtlBoundary' in data) || data.isZtlBoundary is bool)
+        && (!('isPinnedQuickAccess' in data) || data.isPinnedQuickAccess is bool)
+        && (!('savedAt' in data) || (data.savedAt is timestamp && data.savedAt <= request.time))
+        && (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+    }
+
+    function isValidFcmToken(userId, tokenId) {
+      let data = request.resource.data;
+      return isValidId(tokenId)
+        && data.userId == userId
+        && data.token is string && data.token.size() >= 10 && data.token.size() <= 4096
+        && data.platform == 'android'
+        && data.alertThresholdPercent is int && data.alertThresholdPercent >= 20 && data.alertThresholdPercent <= 95
+        && data.alertsEnabled is bool
+        && (!('favoriteAreaIds' in data) || (data.favoriteAreaIds is list && data.favoriteAreaIds.size() <= 100))
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     // User personal profiles, settings, and vehicle data
     match /users/{userId} {
       allow read: if isOwner(userId);
@@ -21,18 +56,33 @@ service cloud.firestore {
         && request.resource.data.userId == userId;
       allow delete: if isOwner(userId);
 
-      // User saved favorites subcollection
+      // User saved favorites subcollection (strict owner + schema validation)
       match /favorites/{favId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidFavoriteSpot(favId);
+        allow delete: if isOwner(userId);
+      }
+
+      // User FCM push notification tokens and threshold config
+      match /fcm_tokens/{tokenId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidFcmToken(userId, tokenId);
+        allow delete: if isOwner(userId);
+      }
+
+      // User multi-turn conversation history subcollection
+      match /chat_history/{messageId} {
         allow read, write, delete: if isOwner(userId);
       }
     }
 
-    // Community Leaderboard (Read-accessible to authenticated users, write restricted to the owner)
+    // Community & Eco Leaderboard (Read-accessible to authenticated users, write restricted to the owner)
     match /leaderboard/{userId} {
       allow read: if isAuthenticated();
       allow create, update: if isOwner(userId)
         && request.resource.data.userId == userId
-        && request.resource.data.points is int;
+        && request.resource.data.points is int
+        && (!('ecoPoints' in request.resource.data) || request.resource.data.ecoPoints is int);
       allow delete: if isOwner(userId);
     }
 
@@ -59,6 +109,20 @@ service cloud.firestore {
       allow delete: if isAuthenticated();
     }
 
+    // Crowdsourced parking hazard reports ('blocked access', 'temporary construction', 'cleaning')
+    match /parking_hazard_reports/{hazardId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.id == hazardId
+        && request.resource.data.hazardType is string
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number;
+      allow update: if isAuthenticated()
+        && (resource.data.userId == request.auth.uid || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmationsCount', 'status']));
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
     // Tamper-proof Security & Anti-Fraud Audit Logs
     match /security_audit_logs/{logId} {
       allow read: if isAuthenticated() && request.auth.uid == resource.data.userId;
@@ -66,6 +130,37 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.action is string;
       allow update, delete: if false; // Immutable audit log
+    }
+
+    // Historical municipal parking tariffs and zone pricing models
+    match /parking_tariff_history/{tariffId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Reference municipal dataset
+    }
+
+    // User price estimations and projection history
+    match /users/{userId}/price_estimates/{estimateId} {
+      allow read, write, delete: if isOwner(userId);
+    }
+
+    // Predictive future time-slot historical parking trends
+    match /parking_historical_trends/{areaId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated()
+        && request.resource.data.areaId == areaId
+        && request.resource.data.hourlyRecords is list;
+      allow delete: if false;
+    }
+
+    // Real-time parking micro-area availability snapshots
+    match /micro_areas/{areaId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Default deny catch-all for any unmodeled collections
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

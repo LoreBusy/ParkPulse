@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,12 +22,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -48,17 +51,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
 import com.example.data.model.ZtlZone
 import com.example.ui.theme.AvailAmber
 import com.example.ui.theme.AvailGreen
 import com.example.ui.theme.AvailRed
 import com.example.ui.theme.DarkSurfaceVariant
+import com.example.ui.theme.LocalNightModeActive
 import com.example.ui.theme.RomanGold
 import com.example.ui.theme.TerracottaPrimary
+import com.example.util.ZtlMonitorServiceStatus
 
 /**
- * Bottom sheet that allows users to quickly toggle the visibility of Rome ZTL zones
- * on the map overlay, with presets for 'All', 'Only Active Now', and 'None'.
+ * Bottom sheet that allows users to quickly toggle the visibility of ZTL zones
+ * on the map overlay, with presets for 'All', 'Only Active Now', and 'None',
+ * plus live GeoJSON GPS/Geofence Sentinel monitoring controls.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,14 +77,27 @@ fun ZtlVisibilityBottomSheet(
     onToggleZoneVisibility: (String) -> Unit,
     onSetAllZonesVisible: (Boolean) -> Unit,
     onSetOnlyActiveZonesVisible: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isZtlGeoJsonMonitorEnabled: Boolean = true,
+    ztlMonitorServiceStatus: ZtlMonitorServiceStatus = ZtlMonitorServiceStatus(),
+    onToggleZtlGeoJsonMonitor: ((Boolean) -> Unit)? = null,
+    onSimulateGeoJsonZtlEntry: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isNight = LocalNightModeActive.current
+    val sheetBg = if (isNight) Color(0xFF191D24) else MaterialTheme.colorScheme.surface
+    val cardBg = if (isNight) Color(0xFF222832) else MaterialTheme.colorScheme.surfaceVariant
+    val sentinelCardBg = if (isNight) Color(0xFF1F2631) else MaterialTheme.colorScheme.surfaceVariant
+    val presetBg = if (isNight) Color(0xFF232A36) else MaterialTheme.colorScheme.surfaceVariant
+    val zoneItemBg = if (isNight) DarkSurfaceVariant else MaterialTheme.colorScheme.surfaceVariant
+    val primaryText = if (isNight) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryText = if (isNight) Color.LightGray else MaterialTheme.colorScheme.onSurfaceVariant
+    val subtleBorder = if (isNight) Color(0x33FFFFFF) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF191D24),
+        containerColor = sheetBg,
         modifier = Modifier.testTag("ztl_visibility_bottom_sheet")
     ) {
         Column(
@@ -115,7 +135,7 @@ fun ZtlVisibilityBottomSheet(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.5.sp,
-                            color = Color.White
+                            color = primaryText
                         )
                         Text(
                             text = "Personalizza perimetri e varchi sulla mappa",
@@ -127,12 +147,12 @@ fun ZtlVisibilityBottomSheet(
 
                 IconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(32.dp).testTag("close_ztl_visibility_sheet_btn")
+                    modifier = Modifier.size(48.dp).testTag("close_ztl_visibility_sheet_btn")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Chiudi",
-                        tint = Color.LightGray,
+                        tint = secondaryText,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -143,8 +163,8 @@ fun ZtlVisibilityBottomSheet(
             // Master Toggle Card
             Card(
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF222832)),
-                border = BorderStroke(1.dp, if (isZtlLayerVisible) TerracottaPrimary else Color(0x33FFFFFF)),
+                colors = CardDefaults.cardColors(containerColor = cardBg),
+                border = BorderStroke(1.dp, if (isZtlLayerVisible) TerracottaPrimary else subtleBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -170,12 +190,12 @@ fun ZtlVisibilityBottomSheet(
                                 text = "Layer ZTL Generale Mappa",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = primaryText
                             )
                             Text(
                                 text = if (isZtlLayerVisible) "Tutti i perimetri selezionati visibili" else "Layer ZTL disattivato",
                                 fontSize = 10.sp,
-                                color = Color.LightGray
+                                color = secondaryText
                             )
                         }
                     }
@@ -192,6 +212,117 @@ fun ZtlVisibilityBottomSheet(
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Sentinel GPS ZTL (GeoJSON) Live Push Alert Card
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = sentinelCardBg),
+                border = BorderStroke(
+                    1.dp,
+                    if (isZtlGeoJsonMonitorEnabled) AvailGreen.copy(alpha = 0.7f) else subtleBorder
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ztl_geojson_sentinel_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.GpsFixed,
+                                contentDescription = "Sentinel GPS GeoJSON",
+                                tint = if (isZtlGeoJsonMonitorEnabled) AvailGreen else Color.Gray,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Sentinel GPS ZTL (GeoJSON)",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primaryText
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = if (ztlMonitorServiceStatus.isRunning) {
+                                            AvailGreen.copy(alpha = 0.2f)
+                                        } else {
+                                            RomanGold.copy(alpha = 0.18f)
+                                        }
+                                    ) {
+                                        Text(
+                                            text = if (ztlMonitorServiceStatus.isRunning) "LIVE GPS" else if (isZtlGeoJsonMonitorEnabled) "PRONTO" else "PAUSA",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (ztlMonitorServiceStatus.isRunning) AvailGreen else RomanGold,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${ztlMonitorServiceStatus.monitoredGeoJsonZonesCount} zone GeoJSON • ${ztlMonitorServiceStatus.registeredGeofencesCount} geofence",
+                                    fontSize = 10.sp,
+                                    color = secondaryText
+                                )
+                            }
+                        }
+
+                        Switch(
+                            checked = isZtlGeoJsonMonitorEnabled,
+                            onCheckedChange = { enabled ->
+                                onToggleZtlGeoJsonMonitor?.invoke(enabled)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = AvailGreen
+                            ),
+                            modifier = Modifier.testTag("ztl_geojson_monitor_switch")
+                        )
+                    }
+
+                    if (onSimulateGeoJsonZtlEntry != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onSimulateGeoJsonZtlEntry,
+                            border = BorderStroke(1.dp, TerracottaPrimary.copy(alpha = 0.85f)),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("btn_simulate_geojson_ztl_entry")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsActive,
+                                contentDescription = null,
+                                tint = RomanGold,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Simula Ingresso ZTL (GeoJSON)",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryText
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             // Quick Preset Action Chips
@@ -199,7 +330,7 @@ fun ZtlVisibilityBottomSheet(
                 text = "Preimpostazioni Rapide:",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.LightGray
+                color = secondaryText
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
@@ -208,55 +339,55 @@ fun ZtlVisibilityBottomSheet(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF232A36),
+                    color = presetBg,
                     border = BorderStroke(1.dp, RomanGold.copy(alpha = 0.5f)),
                     onClick = { onSetAllZonesVisible(true) },
-                    modifier = Modifier.weight(1f).testTag("preset_ztl_all_btn")
+                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp).testTag("preset_ztl_all_btn")
                 ) {
                     Row(
-                        modifier = Modifier.padding(vertical = 7.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, tint = RomanGold, modifier = Modifier.size(13.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Tutte", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Tutte", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primaryText)
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF232A36),
+                    color = presetBg,
                     border = BorderStroke(1.dp, AvailRed.copy(alpha = 0.5f)),
                     onClick = { onSetOnlyActiveZonesVisible() },
-                    modifier = Modifier.weight(1.3f).testTag("preset_ztl_only_active_btn")
+                    modifier = Modifier.weight(1.3f).defaultMinSize(minHeight = 48.dp).testTag("preset_ztl_only_active_btn")
                 ) {
                     Row(
-                        modifier = Modifier.padding(vertical = 7.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(modifier = Modifier.size(6.dp).background(AvailRed, CircleShape))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Solo Attive Ora", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Solo Attive Ora", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primaryText)
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF232A36),
-                    border = BorderStroke(1.dp, Color(0x33FFFFFF)),
+                    color = presetBg,
+                    border = BorderStroke(1.dp, subtleBorder),
                     onClick = { onSetAllZonesVisible(false) },
-                    modifier = Modifier.weight(1f).testTag("preset_ztl_none_btn")
+                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp).testTag("preset_ztl_none_btn")
                 ) {
                     Row(
-                        modifier = Modifier.padding(vertical = 7.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Default.Close, contentDescription = null, tint = secondaryText, modifier = Modifier.size(13.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Nessuna", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.LightGray)
+                        Text("Nessuna", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = secondaryText)
                     }
                 }
             }
@@ -265,12 +396,27 @@ fun ZtlVisibilityBottomSheet(
 
             // Zones List with individual toggles
             Text(
-                text = "Zone ZTL di Roma Capitale:",
+                text = if (ztlZones.isNotEmpty()) "Zone ZTL / Ambientali Rilevate:" else "Nessuna ZTL attiva nella tua area locale",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.LightGray
+                color = secondaryText
             )
             Spacer(modifier = Modifier.height(6.dp))
+
+            if (ztlZones.isEmpty()) {
+                Card(
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = zoneItemBg),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Nessun varco ZTL o zona ambientale registrata nel raggio attuale. Circolazione libera.",
+                        fontSize = 12.sp,
+                        color = AvailGreen,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ztlZones.forEach { zone ->
@@ -279,7 +425,7 @@ fun ZtlVisibilityBottomSheet(
 
                     Card(
                         shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = DarkSurfaceVariant),
+                        colors = CardDefaults.cardColors(containerColor = zoneItemBg),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onToggleZoneVisibility(zone.id) }
@@ -298,7 +444,7 @@ fun ZtlVisibilityBottomSheet(
                                         text = zone.name,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = primaryText
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Surface(
@@ -320,7 +466,7 @@ fun ZtlVisibilityBottomSheet(
                                 Text(
                                     text = "Orari: ${zone.dayActiveSchedule}",
                                     fontSize = 10.sp,
-                                    color = Color.LightGray
+                                    color = secondaryText
                                 )
 
                                 Row(
@@ -364,7 +510,7 @@ fun ZtlVisibilityBottomSheet(
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp)
+                    .height(48.dp)
                     .testTag("btn_close_ztl_visibility_sheet")
             ) {
                 Text(

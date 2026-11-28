@@ -278,52 +278,73 @@ fun SavedCarBottomSheet(
                             } else Color.Gray.copy(alpha = 0.12f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Timer,
-                                        contentDescription = null,
-                                        tint = if (isMeterActive) (if (remainingMin <= 10) AvailRed else AvailAmber) else Color.Gray
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text(
-                                            text = if (isMeterActive) {
-                                                "Parcometro: $remainingMin min rimanenti"
-                                            } else {
-                                                "Nessun parcometro attivo"
-                                            },
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                        Icon(
+                                            imageVector = Icons.Default.Timer,
+                                            contentDescription = null,
+                                            tint = if (isMeterActive) (if (remainingMin <= 10) AvailRed else AvailAmber) else Color.Gray
                                         )
-                                        if (isMeterActive && savedCar.meterExpiryEpochMs != null) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
                                             Text(
-                                                text = "Scadenza prevista: ${timeFormat.format(Date(savedCar.meterExpiryEpochMs))}",
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                text = if (isMeterActive) {
+                                                    "Parcometro: $remainingMin min rimanenti"
+                                                } else {
+                                                    "Nessun parcometro attivo"
+                                                },
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
                                             )
+                                            if (isMeterActive && savedCar.meterExpiryEpochMs != null) {
+                                                Text(
+                                                    text = "Scadenza prevista: ${timeFormat.format(Date(savedCar.meterExpiryEpochMs))}",
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        OutlinedButton(
+                                            onClick = { onAddMeterTime(15) },
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(48.dp).testTag("add_15m_btn")
+                                        ) {
+                                            Text("+15m", fontSize = 11.sp)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onAddMeterTime(30) },
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(48.dp).testTag("add_30m_btn")
+                                        ) {
+                                            Text("+30m", fontSize = 11.sp)
                                         }
                                     }
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    OutlinedButton(
-                                        onClick = { onAddMeterTime(15) },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                        modifier = Modifier.testTag("add_15m_btn")
-                                    ) {
-                                        Text("+15m", fontSize = 11.sp)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { onAddMeterTime(30) },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                        modifier = Modifier.testTag("add_30m_btn")
-                                    ) {
-                                        Text("+30m", fontSize = 11.sp)
+                                if (isMeterActive && savedCar.meterExpiryEpochMs != null) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.AddAlert,
+                                            contentDescription = null,
+                                            tint = AvailGreen,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Promemoria WorkManager attivo (-10 min prima della scadenza)",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = AvailGreen
+                                        )
                                     }
                                 }
                             }
@@ -338,6 +359,7 @@ fun SavedCarBottomSheet(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(48.dp)
                                 .testTag("walk_to_car_btn"),
                             colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary)
                         ) {

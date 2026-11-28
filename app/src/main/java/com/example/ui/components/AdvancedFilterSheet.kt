@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -246,7 +247,9 @@ fun FilterChipsRow(
             shape = RoundedCornerShape(20.dp),
             color = if (!filter.isDefault) TerracottaPrimary else MaterialTheme.colorScheme.surfaceVariant,
             onClick = onOpenFilterSheet,
-            modifier = Modifier.testTag("filter_pill_main")
+            modifier = Modifier
+                .defaultMinSize(minHeight = 48.dp)
+                .testTag("filter_pill_main")
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -313,7 +316,7 @@ fun FilterChipsRow(
         if (!filter.isDefault) {
             IconButton(
                 onClick = onClearFilter,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Clear,

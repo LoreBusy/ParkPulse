@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Person
@@ -27,12 +28,18 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +65,18 @@ fun CommunityLeaderboardSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isItalian = currentLanguage == "it"
+    var sortByEco by remember { mutableStateOf(false) }
+    val displayedEntries = remember(leaderboardEntries, sortByEco) {
+        if (sortByEco) {
+            leaderboardEntries.sortedByDescending { it.ecoPoints }.mapIndexed { index, entry ->
+                entry.copy(rank = index + 1)
+            }
+        } else {
+            leaderboardEntries.sortedByDescending { it.points }.mapIndexed { index, entry ->
+                entry.copy(rank = index + 1)
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -146,19 +165,35 @@ fun CommunityLeaderboardSheet(
                             }
                         }
 
-                        // Points Pill
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = RomanGold.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, RomanGold.copy(alpha = 0.7f))
-                        ) {
-                            Text(
-                                text = "${userProfile.points} PT",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Black,
-                                color = RomanGold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
+                        // Points + Eco Points Pills
+                        Column(horizontalAlignment = Alignment.End) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = RomanGold.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, RomanGold.copy(alpha = 0.7f))
+                            ) {
+                                Text(
+                                    text = "${userProfile.points} PT",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = RomanGold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = AvailGreen.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, AvailGreen.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = "Eco: ${userProfile.ecoPoints}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = AvailGreen,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
 
@@ -173,6 +208,12 @@ fun CommunityLeaderboardSheet(
                             label = if (isItalian) "Affidabilità" else "Karma Trust",
                             value = "${userProfile.karmaScore}%",
                             color = AvailGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatTile(
+                            label = if (isItalian) "Punti Eco" else "Eco Pts",
+                            value = "${userProfile.ecoPoints}",
+                            color = Color(0xFF81C784),
                             modifier = Modifier.weight(1f)
                         )
                         StatTile(
@@ -213,12 +254,41 @@ fun CommunityLeaderboardSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = if (isItalian) "Top Driver Mondiali (Firestore Live):" else "Global Leaderboard (Firestore Live):",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isItalian) "Top Driver Mondiali (Firestore):" else "Global Leaderboard (Firestore):",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = !sortByEco,
+                        onClick = { sortByEco = false },
+                        label = { Text(if (isItalian) "Punti Totali" else "Total", fontSize = 10.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = RomanGold.copy(alpha = 0.25f),
+                            selectedLabelColor = RomanGold
+                        ),
+                        modifier = Modifier.testTag("sheet_leaderboard_sort_total")
+                    )
+                    FilterChip(
+                        selected = sortByEco,
+                        onClick = { sortByEco = true },
+                        label = { Text("Punti Eco", fontSize = 10.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AvailGreen.copy(alpha = 0.25f),
+                            selectedLabelColor = AvailGreen
+                        ),
+                        modifier = Modifier.testTag("sheet_leaderboard_sort_eco")
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -230,7 +300,7 @@ fun CommunityLeaderboardSheet(
                     .testTag("leaderboard_list"),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(leaderboardEntries, key = { it.userId }) { entry ->
+                items(displayedEntries, key = { it.userId }) { entry ->
                     val isTop3 = entry.rank <= 3
                     val rankColor = when (entry.rank) {
                         1 -> Color(0xFFFFD700) // Gold
@@ -312,12 +382,20 @@ fun CommunityLeaderboardSheet(
                                 }
                             }
 
-                            Text(
-                                text = "${entry.points} pt",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Black,
-                                color = RomanGold
-                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "${entry.points} pt",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = RomanGold
+                                )
+                                Text(
+                                    text = "${entry.ecoPoints} Eco",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AvailGreen
+                                )
+                            }
                         }
                     }
                 }

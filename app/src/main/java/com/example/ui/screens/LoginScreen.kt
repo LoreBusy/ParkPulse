@@ -11,12 +11,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,14 +82,19 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.auth.FirebaseAuthService
 import com.example.ui.theme.AvailGreen
+import com.example.ui.theme.BlueLineZoneLightSafe
 import com.example.ui.theme.BrandNeonCyan
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceElevated
 import com.example.ui.theme.DarkSurfaceVariant
+import com.example.ui.theme.LocalNightModeActive
 import com.example.ui.theme.RomanGold
+import com.example.ui.theme.RomanGoldLightSafe
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TerracottaPrimary
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
+import androidx.compose.material3.MaterialTheme
 
 @Composable
 fun LoginScreen(
@@ -119,75 +129,83 @@ fun LoginScreen(
     var isCheckingVerification by remember { mutableStateOf(false) }
 
     val isItalian = currentLanguage == "it"
+    val isNight = LocalNightModeActive.current
+    val bgColors = if (isNight) {
+        listOf(Color(0xFF090D16), Color(0xFF0F172A), Color(0xFF0B111E))
+    } else {
+        listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.surface)
+    }
+    val accentCyan = if (isNight) BrandNeonCyan else BlueLineZoneLightSafe
+    val accentGold = if (isNight) RomanGold else RomanGoldLightSafe
+    val cardBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val cardBorder = MaterialTheme.colorScheme.outlineVariant
+    val primaryText = MaterialTheme.colorScheme.onSurface
+    val secondaryText = MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF090D16),
-                        Color(0xFF0F172A),
-                        Color(0xFF0B111E)
-                    )
-                )
-            )
+            .background(Brush.verticalGradient(colors = bgColors))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("login_screen_container")
     ) {
-        // Top Language Switcher Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = DarkSurfaceVariant.copy(alpha = 0.85f),
-                border = BorderStroke(1.dp, BrandNeonCyan.copy(alpha = 0.4f)),
-                onClick = {
-                    val nextLang = if (isItalian) "en" else "it"
-                    onLanguageChange(nextLang)
-                },
-                modifier = Modifier.testTag("language_toggle_btn")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Language,
-                        contentDescription = "Change Language",
-                        tint = BrandNeonCyan,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isItalian) "🇮🇹 Italiano" else "🇬🇧 English",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
-        }
-
         // Center Scrollable Content Card
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(top = 46.dp, bottom = 32.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            // Top Language Switcher Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, accentCyan.copy(alpha = 0.45f)),
+                    onClick = {
+                        val nextLang = if (isItalian) "en" else "it"
+                        onLanguageChange(nextLang)
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("language_toggle_btn")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Language,
+                            contentDescription = "Change Language",
+                            tint = accentCyan,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isItalian) "🇮🇹 Italiano" else "🇬🇧 English",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryText
+                        )
+                    }
+                }
+            }
+
             // App Branding Icon & Title
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF0B111E),
-                border = BorderStroke(1.5.dp, BrandNeonCyan.copy(alpha = 0.7f)),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.5.dp, accentCyan.copy(alpha = 0.7f)),
+                shadowElevation = 6.dp,
                 modifier = Modifier.size(76.dp)
             ) {
                 Image(
@@ -201,17 +219,18 @@ fun LoginScreen(
 
             Text(
                 text = "ParkPulse",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.sp,
-                color = Color.White
+                fontFamily = SpaceGroteskFontFamily,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                color = primaryText
             )
 
             Text(
                 text = if (isItalian) "Mappa Smart & Sicurezza Segnalazioni" else "Smart Mobility & Verified Reports",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = BrandNeonCyan,
+                color = accentCyan,
                 textAlign = TextAlign.Center
             )
 
@@ -223,9 +242,11 @@ fun LoginScreen(
                 else
                     "Authenticated login is required to guarantee accuracy and accountability for all community parking reports.",
                 fontSize = 12.sp,
-                color = Color.LightGray.copy(alpha = 0.85f),
+                color = secondaryText,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp)
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .padding(horizontal = 12.dp)
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -336,7 +357,7 @@ fun LoginScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .height(48.dp)
                                 .testTag("btn_check_email_verification")
                         ) {
                             if (isCheckingVerification) {
@@ -366,7 +387,7 @@ fun LoginScreen(
                             border = BorderStroke(1.dp, Color(0xFF475569)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
+                                .height(48.dp)
                                 .testTag("btn_resend_verification_email")
                         ) {
                             Icon(imageVector = Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(14.dp), tint = RomanGold)
@@ -394,11 +415,13 @@ fun LoginScreen(
                 // MAIN AUTH CARD (Sign In / Register)
                 // -------------------------------------------------------------
                 Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = DarkSurfaceVariant),
-                    border = BorderStroke(1.dp, Color(0xFF2E384D)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, cardBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),
@@ -488,7 +511,7 @@ fun LoginScreen(
                         // Sign In / Register Tabs
                         TabRow(
                             selectedTabIndex = selectedTab,
-                            containerColor = Color(0xFF131C2E),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = TerracottaPrimary,
                             indicator = { tabPositions ->
                                 TabRowDefaults.SecondaryIndicator(
@@ -498,7 +521,7 @@ fun LoginScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, Color(0xFF2E384D), RoundedCornerShape(10.dp))
+                                .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
                         ) {
                             Tab(
                                 selected = selectedTab == 0,
@@ -508,7 +531,7 @@ fun LoginScreen(
                                         text = if (isItalian) "Accedi" else "Sign In",
                                         fontSize = 13.sp,
                                         fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (selectedTab == 0) Color.White else Color.Gray
+                                        color = if (selectedTab == 0) primaryText else secondaryText
                                     )
                                 }
                             )
@@ -520,7 +543,7 @@ fun LoginScreen(
                                         text = if (isItalian) "Nuovo Account" else "Register",
                                         fontSize = 13.sp,
                                         fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (selectedTab == 1) Color.White else Color.Gray
+                                        color = if (selectedTab == 1) primaryText else secondaryText
                                     )
                                 }
                             )
@@ -536,12 +559,12 @@ fun LoginScreen(
                                     onValueChange = { displayName = it },
                                     label = { Text(if (isItalian) "Nome e Cognome" else "Full Name", fontSize = 12.sp) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = BrandNeonCyan,
-                                        unfocusedBorderColor = Color(0xFF333D4B),
-                                        focusedContainerColor = DarkSurface,
-                                        unfocusedContainerColor = DarkSurface
+                                        focusedBorderColor = accentCyan,
+                                        unfocusedBorderColor = cardBorder,
+                                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -561,18 +584,18 @@ fun LoginScreen(
                                 Icon(
                                     imageVector = Icons.Default.Email,
                                     contentDescription = null,
-                                    tint = RomanGold,
+                                    tint = accentGold,
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandNeonCyan,
-                                unfocusedBorderColor = Color(0xFF333D4B),
-                                focusedContainerColor = DarkSurface,
-                                unfocusedContainerColor = DarkSurface
+                                focusedBorderColor = accentCyan,
+                                unfocusedBorderColor = cardBorder,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -590,7 +613,7 @@ fun LoginScreen(
                                 Icon(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = null,
-                                    tint = RomanGold,
+                                    tint = accentGold,
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -599,7 +622,7 @@ fun LoginScreen(
                                     Icon(
                                         imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                         contentDescription = "Toggle password visibility",
-                                        tint = Color.Gray,
+                                        tint = secondaryText,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -607,12 +630,12 @@ fun LoginScreen(
                             visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = BrandNeonCyan,
-                                unfocusedBorderColor = Color(0xFF333D4B),
-                                focusedContainerColor = DarkSurface,
-                                unfocusedContainerColor = DarkSurface
+                                focusedBorderColor = accentCyan,
+                                unfocusedBorderColor = cardBorder,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -707,7 +730,7 @@ fun LoginScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .height(48.dp)
                                 .testTag("email_auth_submit_btn")
                         ) {
                             if (isLoading) {
@@ -737,10 +760,12 @@ fun LoginScreen(
 
             // Security & Anti-Fraud Compliance Notice (Replaces Guest Mode)
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = DarkSurfaceVariant.copy(alpha = 0.5f),
-                border = BorderStroke(1.dp, Color(0xFF2E384D)),
-                modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, cardBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -749,7 +774,7 @@ fun LoginScreen(
                     Icon(
                         imageVector = Icons.Default.Security,
                         contentDescription = null,
-                        tint = BrandNeonCyan,
+                        tint = accentCyan,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -759,7 +784,7 @@ fun LoginScreen(
                         else
                             "Verified authentication: every parking report and feedback is attributed and protected to ensure trust and transparency.",
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8),
+                        color = secondaryText,
                         lineHeight = 15.sp
                     )
                 }
